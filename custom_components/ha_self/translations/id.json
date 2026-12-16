@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tambah Pemantauan Home Assistant",
+        "description": "Pantau instance Home Assistant ini secara langsung (1-klik tanpa password) atau hubungkan ke Home Assistant lain lewat REST API.",
+        "data": {
+          "mode": "Mode Pemantauan",
+          "name": "Nama Tampilan (Opsional)"
+        }
+      },
+      "remote": {
+        "title": "Hubungkan ke Home Assistant Remote",
+        "description": "Masukkan IP/hostname, port, dan Long-Lived Access Token dari Home Assistant tujuan.",
+        "data": {
+          "host": "Host atau Alamat IP",
+          "port": "Port",
+          "token": "Long-Lived Access Token",
+          "use_ssl": "Gunakan HTTPS (SSL)",
+          "verify_ssl": "Verifikasi Sertifikat SSL",
+          "name": "Nama Tampilan (Opsional)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Autentikasi Ulang Home Assistant Remote",
+        "description": "Perbarui Long-Lived Access Token untuk {host}.",
+        "data": {
+          "token": "Long-Lived Access Token"
+        }
+      },
+      "reconfigure": {
+        "title": "Konfigurasi Ulang Home Assistant Self",
+        "description": "Perbarui nama tampilan atau detail koneksi Home Assistant Remote.",
+        "data": {
+          "name": "Nama Tampilan",
+          "host": "Host atau Alamat IP",
+          "port": "Port",
+          "token": "Long-Lived Access Token",
+          "use_ssl": "Gunakan HTTPS (SSL)",
+          "verify_ssl": "Verifikasi Sertifikat SSL"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Gagal terhubung ke REST API Home Assistant. Pastikan host, port, SSL, dan jaringan dapat dijangkau.",
+      "invalid_auth": "Long-Lived Access Token salah atau sudah kedaluwarsa.",
+      "unknown": "Terjadi kesalahan yang tidak terduga."
+    },
+    "abort": {
+      "already_configured": "Instance Home Assistant ini sudah dikonfigurasi.",
+      "reauth_successful": "Autentikasi ulang berhasil.",
+      "reconfigure_successful": "Konfigurasi berhasil diperbarui."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opsi Home Assistant Self",
+        "data": {
+          "scan_interval": "Interval polling (detik)",
+          "enable_addon_switches": "Buat entitas switch untuk setiap add-on Supervisor",
+          "enable_automation_switches": "Buat entitas switch cermin untuk setiap otomasi",
+          "enable_storage_sensors": "Buat sensor penggunaan penyimpanan per volume"
+        }
+      }
+    }
+  }
+}

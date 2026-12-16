@@ -1,0 +1,36 @@
+title: Home Assistant Command Center
+views:
+  - title: HA Monitor
+    path: ha-self
+    icon: mdi:home-assistant
+    cards:
+      - type: custom:homeassistant-card
+        title: Rumah Pintar
+        color_theme: ha_blue
+        theme_mode: auto
+        network_style: fiber
+        network_speed_mode: realtime
+        layout: tabbed
+        default_tab: overview
+        animations: true
+        show_resources: true
+        show_network: true
+        show_storage: true
+        show_automations: true
+        compact: false
+        max_items: 12
+
+      - type: history-graph
+        title: Riwayat Performa Core & Traffic (6 Jam Terakhir)
+        hours_to_show: 6
+        entities:
+          - entity: sensor.home_assistant_cpu_usage
+            name: CPU (%)
+          - entity: sensor.home_assistant_memory_usage
+            name: RAM (%)
+          - entity: sensor.home_assistant_events_bus_rate
+            name: Event Bus (evt/min)
+          - entity: sensor.home_assistant_network_download
+            name: Download (Mbps)
+          - entity: sensor.home_assistant_network_upload
+            name: Upload (Mbps)

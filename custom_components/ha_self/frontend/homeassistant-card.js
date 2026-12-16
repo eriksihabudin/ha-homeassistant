@@ -1,0 +1,3710 @@
+/**
+ * Home Assistant Command Center Card & Visual Editor (v1.0.0)
+ * Complete Material Design 3 Expressive (m3.material.io) &
+ * Material Web (material-components/material-web) architecture:
+ * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
+ * - 8 Color Themes (Auto HA, HA Sky Blue, ZimaOS Blue, Teal, Violet, Amber, Rose, Monochrome)
+ * - 6 Selectable Network Flow Bridges & Web Animations playbackRate realtime speed engine
+ * - Parametrically sculpted M3 Shape Library (cookie12, clover4, burst8, squircle)
+ * - Asymmetric Compute Bento, Wavy Progress Indicators, Shape-Shifting System Bays,
+ *   Automation / Integration / Add-on Segmented Lists, DB/Backup Maintenance,
+ *   and 2-Step Inline M3 Restart/Reboot Confirmation Sheet
+ */
+
+(() => {
+  "use strict";
+
+const DOMAIN = "ha_self";
+const CARD_TAG = "homeassistant-card";
+const EDITOR_TAG = "homeassistant-card-editor";
+const CARD_VERSION = "1.0.0";
+
+const DEFAULT_CONFIG = {
+  type: `custom:${CARD_TAG}`,
+  title: "",
+  device_id: "",
+  color_theme: "auto",
+  theme_mode: "auto",
+  network_style: "fiber",
+  network_speed_mode: "realtime",
+  layout: "tabbed",
+  default_tab: "overview",
+  animations: true,
+  show_resources: true,
+  show_network: true,
+  show_storage: true,
+  show_automations: true,
+  compact: false,
+  max_items: 12,
+};
+
+const COLOR_THEMES = {
+  auto: { label: "Auto (HA)", swatch: "" },
+  ha_blue: { label: "HA Sky Blue", swatch: "#038fc7" },
+  zimaos: { label: "ZimaOS Blue", swatch: "#2563eb" },
+  teal: { label: "Teal Ocean", swatch: "#0d9488" },
+  violet: { label: "Violet", swatch: "#7c3aed" },
+  amber: { label: "Warm Amber", swatch: "#d97706" },
+  rose: { label: "Rose Coral", swatch: "#e11d48" },
+  monochrome: { label: "Monochrome", swatch: "#475569" },
+};
+
+const NETWORK_STYLES = {
+  fiber: "Fiber-Optic",
+  ethernet: "Ethernet",
+  spectrum: "Spectrum",
+  rail: "Rail + Pill",
+  wavy: "Wavy M3",
+  none: "Sembunyikan",
+};
+
+const NETWORK_SPEED_MODES = {
+  realtime: "Realtime",
+  constant: "Konstan",
+  off: "Statis",
+};
+
+function _parseColorLuminance(cssColor) {
+  const s = String(cssColor || "").trim().toLowerCase();
+  if (!s) return null;
+  let r;
+  let g;
+  let b;
+  if (s.startsWith("#")) {
+    const hex = s.slice(1);
+    if (hex.length === 3) {
+      r = parseInt(hex[0] + hex[0], 16);
+      g = parseInt(hex[1] + hex[1], 16);
+      b = parseInt(hex[2] + hex[2], 16);
+    } else if (hex.length === 6 || hex.length === 8) {
+      r = parseInt(hex.slice(0, 2), 16);
+      g = parseInt(hex.slice(2, 4), 16);
+      b = parseInt(hex.slice(4, 6), 16);
+    } else {
+      return null;
+    }
+  } else {
+    const m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/);
+    if (!m) return null;
+    r = Number(m[1]);
+    g = Number(m[2]);
+    b = Number(m[3]);
+  }
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return null;
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+}
+
+const PREVIEW_STATES = {
+  _isPreview: true,
+  systemInfo: {
+    entity_id: "sensor.ha_self_info_system",
+    state: "Home Assistant OS",
+    attributes: {
+      entity_role: "system_info",
+      entry_id: "preview",
+      mode: "local",
+      location_name: "Rumah Pintar",
+      hostname: "homeassistant",
+      installation_type: "Home Assistant OS",
+      model: "Home Assistant OS",
+      arch: "x86_64",
+      core_version: "2026.12.1",
+      latest_core_version: "2026.12.1",
+      os_version: "14.2",
+      supervisor_version: "2026.11.0",
+      python_version: "3.13.2",
+      kernel_version: "6.12.10-haos",
+      timezone: "Asia/Jakarta",
+      safe_mode: false,
+      recovery_mode: false,
+      supervisor_available: true,
+      healthy: true,
+      supported: true,
+      unsupported_reasons: [],
+      unhealthy_reasons: [],
+      update_available: true,
+      base_url: "http://192.168.1.50:8123",
+      addons_available: true,
+      addons: [
+        { slug: "core_mosquitto", name: "Mosquitto broker", version: "6.4.1", version_latest: "6.4.1", update_available: false, running: true, state: "started" },
+        { slug: "a0d7b954_vscode", name: "Studio Code Server", version: "5.17.2", version_latest: "5.18.0", update_available: true, running: true, state: "started" },
+        { slug: "core_mariadb", name: "MariaDB", version: "2.7.2", version_latest: "2.7.2", update_available: false, running: false, state: "stopped" },
+      ],
+    },
+  },
+  systemOnline: {
+    entity_id: "binary_sensor.ha_self_system_running",
+    state: "on",
+    attributes: { entity_role: "system_online", mode: "local", base_url: "http://192.168.1.50:8123" },
+  },
+  healthProblem: {
+    entity_id: "binary_sensor.ha_self_system_health_problem",
+    state: "off",
+    attributes: { entity_role: "health_problem", healthy: true, supported: true, unhealthy_reasons: [], unsupported_reasons: [] },
+  },
+  integrationsProblem: {
+    entity_id: "binary_sensor.ha_self_integrations_problem",
+    state: "off",
+    attributes: { entity_role: "integrations_problem", failed: [] },
+  },
+  safeMode: {
+    entity_id: "binary_sensor.ha_self_system_safe_mode",
+    state: "off",
+    attributes: { entity_role: "safe_mode", recovery_mode: false },
+  },
+  coreVersion: {
+    entity_id: "sensor.ha_self_info_core_version",
+    state: "2026.12.1",
+    attributes: { entity_role: "core_version", latest_core_version: "2026.12.1", update_available: true },
+  },
+  coreUpdate: {
+    entity_id: "binary_sensor.ha_self_system_update_available",
+    state: "on",
+    attributes: { entity_role: "core_update", installed_version: "2026.12.1", latest_version: "2026.12.1", pending_total: 1 },
+  },
+  uptime: {
+    entity_id: "sensor.ha_self_system_core_uptime",
+    state: "481200",
+    attributes: { entity_role: "uptime", host_uptime_sec: 1204800 },
+  },
+  cpuUsage: {
+    entity_id: "sensor.ha_self_cpu_usage",
+    state: "18.6",
+    attributes: { entity_role: "cpu_usage", cores: 4, load_1m: 0.48, load_5m: 0.41, load_15m: 0.36, temperature: 45.2 },
+  },
+  cpuTemp: {
+    entity_id: "sensor.ha_self_cpu_temperature",
+    state: "45.2",
+    attributes: { entity_role: "cpu_temperature" },
+  },
+  memoryUsage: {
+    entity_id: "sensor.ha_self_memory_usage",
+    state: "41.8",
+    attributes: { entity_role: "memory_usage", used_gb: 3.34, total_gb: 8.0, available_gb: 4.66, core_rss_mb: 342.5, swap_used_pct: 2.1 },
+  },
+  coreMemory: {
+    entity_id: "sensor.ha_self_memory_core_process",
+    state: "342.5",
+    attributes: { entity_role: "core_memory" },
+  },
+  storageUsage: {
+    entity_id: "sensor.ha_self_storage_usage",
+    state: "34.5",
+    attributes: {
+      entity_role: "storage_usage",
+      used_gb: 44.2,
+      total_gb: 128.0,
+      free_gb: 83.8,
+      healthy: true,
+      volumes: [
+        { id: "config", name: "Config", mount_point: "/config", fs_type: "ext4", used_gb: 44.2, total_gb: 128.0, free_gb: 83.8, used_pct: 34.5, healthy: true },
+        { id: "backup", name: "Backup", mount_point: "/backup", fs_type: "ext4", used_gb: 12.8, total_gb: 128.0, free_gb: 115.2, used_pct: 10.0, healthy: true },
+      ],
+      system_bays: [
+        { id: "config_storage", name: "Storage", kind: "STORAGE", metric: "35%", meta: "ext4", healthy: true, detail: "Terpakai 44.2 GB dari 128.0 GB • Bebas 83.8 GB (ext4)" },
+        { id: "recorder_db", name: "Recorder", kind: "SQLITE", metric: "428 MB", meta: "WAL 8.4 MB", healthy: true, detail: "Database SQLite 428.40 MB • WAL 8.40 MB" },
+        { id: "integrations_core", name: "Integrasi", kind: "ENTRIES", metric: "24/24", meta: "Semua OK", healthy: true, detail: "24 integrasi aktif dari 24 total (4 custom)" },
+        { id: "backups_logs", name: "Backup", kind: "ARCHIVE", metric: "5 File", meta: "2 warn", healthy: true, detail: "5 backup lokal (3.85 GB) • Log: 0 error, 2 warning" },
+      ],
+      recorder: { engine: "SQLite", db_found: true, db_size_mb: 428.4, wal_size_mb: 8.4 },
+      logs: { log_size_mb: 1.42, warnings: 2, errors: 0, issues_total: 2, recent_errors: [] },
+      backups: {
+        count: 5,
+        total_size_gb: 3.85,
+        latest_name: "Auto Backup Harian",
+        latest_date: "2026-12-16T03:00:00Z",
+        items: [
+          { slug: "bkp_01", name: "Auto Backup Harian", size_mb: 842.0, date: "2026-12-16T03:00:00Z", type: "full" },
+          { slug: "bkp_02", name: "Sebelum Update Core", size_mb: 798.5, date: "2026-12-14T21:15:00Z", type: "partial" },
+        ],
+      },
+    },
+  },
+  storageFree: {
+    entity_id: "sensor.ha_self_storage_free_space",
+    state: "83.8",
+    attributes: { entity_role: "storage_free" },
+  },
+  dbSize: {
+    entity_id: "sensor.ha_self_database_recorder_size",
+    state: "428.4",
+    attributes: { entity_role: "db_size", engine: "SQLite", db_found: true, wal_size_mb: 8.4 },
+  },
+  netDownload: {
+    entity_id: "sensor.ha_self_network_download",
+    state: "24.6",
+    attributes: { entity_role: "net_download", raw_bytes_per_sec: 3075000, interfaces: ["eth0"] },
+    last_updated: "p1",
+  },
+  netUpload: {
+    entity_id: "sensor.ha_self_network_upload",
+    state: "8.2",
+    attributes: { entity_role: "net_upload", raw_bytes_per_sec: 1025000, interfaces: ["eth0"] },
+    last_updated: "p1",
+  },
+  eventRate: {
+    entity_id: "sensor.ha_self_events_bus_rate",
+    state: "142",
+    attributes: { entity_role: "event_rate", events_per_sec: 2.37 },
+  },
+  entitiesTotal: {
+    entity_id: "sensor.ha_self_entities_total",
+    state: "486",
+    attributes: {
+      entity_role: "entities_total",
+      unavailable: 1,
+      unknown: 2,
+      devices_total: 64,
+      areas_total: 9,
+      domains: { sensor: 210, binary_sensor: 72, switch: 58, light: 34, automation: 28 },
+      unavailable_list: ["sensor.ruang_tamu_temp"],
+    },
+  },
+  entitiesUnavailable: {
+    entity_id: "sensor.ha_self_entities_unavailable",
+    state: "1",
+    attributes: { entity_role: "entities_unavailable", entities: ["sensor.ruang_tamu_temp"], unknown_count: 2 },
+  },
+  automationsActive: {
+    entity_id: "sensor.ha_self_automations_active",
+    state: "24",
+    attributes: {
+      entity_role: "automations_active",
+      total: 28,
+      enabled: 24,
+      disabled: 4,
+      scripts_total: 11,
+      scenes_total: 6,
+      automations: [
+        { entity_id: "automation.lampu_teras_malam", name: "Lampu Teras Otomatis Malam", enabled: true, state: "on", last_triggered: "2026-12-16T11:30:00Z", mode: "single" },
+        { entity_id: "automation.notifikasi_pintu_garasi", name: "Notifikasi Pintu Garasi Terbuka", enabled: true, state: "on", last_triggered: "2026-12-16T08:12:00Z", mode: "restart" },
+        { entity_id: "automation.backup_mingguan_nas", name: "Backup Mingguan ke NAS", enabled: true, state: "on", last_triggered: "2026-12-15T02:00:00Z", mode: "single" },
+        { entity_id: "automation.mode_liburan", name: "Simulasi Kehadiran Mode Liburan", enabled: false, state: "off", last_triggered: null, mode: "single" },
+      ],
+    },
+  },
+  integrationsLoaded: {
+    entity_id: "sensor.ha_self_integrations_loaded",
+    state: "24",
+    attributes: {
+      entity_role: "integrations_loaded",
+      total: 24,
+      loaded: 24,
+      error: 0,
+      custom_count: 4,
+      integrations: [
+        { entry_id: "ent_ha_self", domain: "ha_self", title: "Rumah Pintar (Local)", state: "loaded", is_custom: true },
+        { entry_id: "ent_zimaos", domain: "zimaos", title: "ZimaCube Pro (192.168.1.100)", state: "loaded", is_custom: true },
+        { entry_id: "ent_mqtt", domain: "mqtt", title: "Mosquitto MQTT", state: "loaded", is_custom: false },
+        { entry_id: "ent_esphome", domain: "esphome", title: "ESPHome Devices", state: "loaded", is_custom: false },
+      ],
+    },
+  },
+  updatesPending: {
+    entity_id: "sensor.ha_self_updates_pending",
+    state: "1",
+    attributes: {
+      entity_role: "updates_pending",
+      core_update: false,
+      os_update: false,
+      updates: [
+        { entity_id: "update.studio_code_server_update", title: "Studio Code Server", installed: "5.17.2", latest: "5.18.0" },
+      ],
+    },
+  },
+  backupsTotal: {
+    entity_id: "sensor.ha_self_backups_total",
+    state: "5",
+    attributes: { entity_role: "backups_total", total_size_gb: 3.85 },
+  },
+  logIssues: {
+    entity_id: "sensor.ha_self_logs_warnings_errors",
+    state: "2",
+    attributes: { entity_role: "log_issues", warnings: 2, errors: 0, log_size_mb: 1.42, recent_errors: [] },
+  },
+  addonsRunning: {
+    entity_id: "sensor.ha_self_add_ons_running",
+    state: "2",
+    attributes: { entity_role: "addons_running", total: 3, running: 2, upgradable: 1 },
+  },
+  autoHealSwitch: {
+    entity_id: "switch.ha_self_system_auto_heal_integrations",
+    state: "off",
+    attributes: { entity_role: "auto_heal" },
+  },
+  addonSwitches: {},
+  automationSwitches: {},
+  refreshButton: { entity_id: "button.ha_self_debug_refresh_data", state: "unknown", attributes: { entity_role: "refresh" } },
+  restartCoreButton: { entity_id: "button.ha_self_system_restart_home_assistant", state: "unknown", attributes: { entity_role: "restart_core" } },
+  rebootHostButton: { entity_id: "button.ha_self_system_reboot_host", state: "unknown", attributes: { entity_role: "reboot_host" } },
+};
+
+function _esc(val) {
+  if (val === null || val === undefined) return "";
+  return String(val)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function _safeUrl(url) {
+  const s = String(url || "").trim();
+  if (/^https?:\/\/[^\s"'<>]+$/i.test(s)) return s;
+  return "";
+}
+
+function _num(val, fallback = null) {
+  if (val === null || val === undefined || val === "" || val === "unknown" || val === "unavailable") {
+    return fallback;
+  }
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function _fmtDuration(secVal) {
+  const sec = _num(secVal);
+  if (sec === null || sec <= 0) return null;
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  if (d > 0) return `${d}h ${h}j ${m}m`;
+  if (h > 0) return `${h}j ${m}m`;
+  return `${m}m`;
+}
+
+function _fmtGb(gbVal) {
+  const gb = _num(gbVal);
+  if (gb === null) return "--";
+  if (gb >= 1000) return `${(gb / 1024).toFixed(2)} TB`;
+  if (gb >= 100) return `${gb.toFixed(0)} GB`;
+  return `${gb.toFixed(1)} GB`;
+}
+
+function _fmtGbPair(usedVal, totalVal) {
+  const u = _num(usedVal);
+  const t = _num(totalVal);
+  if (u === null || t === null || t <= 0) return "";
+  if (t >= 1000 && u >= 1000) {
+    return `${(u / 1024).toFixed(2)}/${(t / 1024).toFixed(2)} TB`;
+  }
+  if (t < 1000) {
+    return `${u >= 100 ? u.toFixed(0) : u.toFixed(1)}/${t >= 100 ? t.toFixed(0) : t.toFixed(1)} GB`;
+  }
+  return `${_fmtGb(u)}/${_fmtGb(t)}`;
+}
+
+function _fmtShortDate(isoStr) {
+  if (!isoStr) return "Belum pernah";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 16);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/* --------------------------------------------------------------------------
+ * Material 3 Expressive Shape Library (cookie12, clover4, burst8, squircle)
+ * -------------------------------------------------------------------------- */
+
+function _m3ShapePath(kind, cx = 24, cy = 24, r = 20) {
+  const steps = kind === "cookie12" ? 72 : 64;
+  const pts = [];
+  for (let i = 0; i < steps; i += 1) {
+    const theta = (i / steps) * Math.PI * 2;
+    let rad = r;
+    if (kind === "cookie12") {
+      rad = r * (0.89 + 0.11 * Math.cos(12 * theta));
+    } else if (kind === "clover4") {
+      rad = r * (0.81 + 0.19 * Math.cos(4 * theta));
+    } else if (kind === "burst8") {
+      rad = r * (0.85 + 0.15 * Math.cos(8 * theta));
+    } else {
+      const c = Math.abs(Math.cos(theta));
+      const s = Math.abs(Math.sin(theta));
+      rad = (r * 0.94) / Math.pow(Math.pow(c, 4.2) + Math.pow(s, 4.2), 1 / 4.2);
+    }
+    pts.push([cx + rad * Math.cos(theta), cy + rad * Math.sin(theta)]);
+  }
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const start = mid(pts[steps - 1], pts[0]);
+  let d = `M ${start[0].toFixed(2)},${start[1].toFixed(2)}`;
+  for (let i = 0; i < steps; i += 1) {
+    const curr = pts[i];
+    const next = pts[(i + 1) % steps];
+    const m = mid(curr, next);
+    d += ` Q ${curr[0].toFixed(2)},${curr[1].toFixed(2)} ${m[0].toFixed(2)},${m[1].toFixed(2)}`;
+  }
+  return `${d} Z`;
+}
+
+const _SHAPE_CACHE = {
+  cookie12_62: _m3ShapePath("cookie12", 31, 31, 27),
+  cookie12_40: _m3ShapePath("cookie12", 20, 20, 17.5),
+  clover4_40: _m3ShapePath("clover4", 20, 20, 17.5),
+  burst8_28: _m3ShapePath("burst8", 14, 14, 12.2),
+  squircle_40: _m3ShapePath("squircle", 20, 20, 17.5),
+};
+
+function _uiIconSvg(name, cls = "") {
+  const icons = {
+    update: '<path d="M12 4l-6 6h4v6h4v-6h4l-6-6zm-7 14v2h14v-2H5z" fill="currentColor"/>',
+    clock: '<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 10.4l3.2 1.9-.8 1.4L11 13V7h2v5.4z" fill="currentColor"/>',
+    refresh: '<path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.1A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" fill="currentColor"/>',
+    restart: '<path d="M12 5V2L8 6l4 4V7a5 5 0 1 1-4.9 6H5.02A7 7 0 1 0 12 5z" fill="currentColor"/>',
+    power: '<path d="M11 3h2v9h-2V3zm4.9 2.6l-1.4 1.4A5 5 0 1 1 9.5 7L8.1 5.6a7 7 0 1 0 7.8 0z" fill="currentColor"/>',
+    temp: '<path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0zM12 4a1 1 0 0 1 1 1v5h-2V5a1 1 0 0 1 1-1z" fill="currentColor"/>',
+    disk: '<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5zm8 2a4 4 0 1 0 4 4 4 4 0 0 0-4-4zm0 5.5a1.5 1.5 0 1 1 1.5-1.5 1.5 1.5 0 0 1-1.5 1.5zM7 17v1.5h3V17H7z" fill="currentColor"/>',
+    db: '<path d="M12 3C7.58 3 4 4.79 4 7v10c0 2.21 3.58 4 8 4s8-1.79 8-4V7c0-2.21-3.58-4-8-4zm0 2c3.31 0 6 1.12 6 2s-2.69 2-6 2-6-1.12-6-2 2.69-2 6-2zm0 14c-3.31 0-6-1.12-6-2v-2.23c1.61.78 3.72 1.23 6 1.23s4.39-.45 6-1.23V17c0 .88-2.69 2-6 2zm0-5c-3.31 0-6-1.12-6-2V9.77C7.61 10.55 9.72 11 12 11s4.39-.45 6-1.23V12c0 .88-2.69 2-6 2z" fill="currentColor"/>',
+    puzzle: '<path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z" fill="currentColor"/>',
+    archive: '<path d="M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5 6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z" fill="currentColor"/>',
+    robot: '<path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h4V5.73A2 2 0 0 1 10 4a2 2 0 0 1 2-2zm-3 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm-5 5v1h4v-1h-4z" fill="currentColor"/>',
+    play: '<path d="M8 5v14l11-7z" fill="currentColor"/>',
+    pulse: '<path d="M3 13h4l2.5-6 4 10 2.5-4H21v2h-3.8l-3.7 5.9L9.5 10.6 7.8 15H3v-2z" fill="currentColor"/>',
+    shield: '<path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1 14-4-4 1.41-1.41L11 13.17l5.59-5.59L18 9l-7 7z" fill="currentColor"/>',
+    open: '<path d="M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14V3zM5 5h6v2H7v10h10v-4h2v6H5V5z" fill="currentColor"/>',
+    probe: '<path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z" fill="currentColor"/>',
+    down: '<path d="M11 4h2v10.2l3.6-3.6L18 12l-6 6-6-6 1.4-1.4 3.6 3.6V4z" fill="currentColor"/>',
+    up: '<path d="M11 20h2V9.8l3.6 3.6L18 12l-6-6-6 6 1.4 1.4 3.6-3.6V20z" fill="currentColor"/>',
+    check: '<path d="M9.55 17.65 4.9 13l1.4-1.4 3.25 3.25 7.45-7.45 1.4 1.4-8.85 8.85Z" fill="currentColor"/>',
+    off: '<path d="M7 11h10v2H7v-2z" fill="currentColor"/>',
+    close: '<path d="M18.3 5.71 12 12l6.3 6.29-1.41 1.41L10.59 13.41 4.29 19.7 2.88 18.29 9.17 12 2.88 5.71 4.29 4.3l6.3 6.29 6.29-6.3 1.42 1.42Z" fill="currentColor"/>',
+    warning: '<path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z" fill="currentColor"/>',
+    host: '<path d="M4 3h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 11h16a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zm2-8v3h3V6H6zm0 10v2h3v-2H6z" fill="currentColor"/>',
+    globe: '<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.93 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.81 2h2.95a15.65 15.65 0 0 0 1.38 3.56A8.03 8.03 0 0 1 5.07 16zm2.95-8H5.07a8.03 8.03 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.02 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z" fill="currentColor"/>',
+    broom: '<path d="M19.36 2.72 20.78 4.14l-5.66 5.66 1.41 1.41-1.41 1.42-5.66-5.66 1.41-1.41 1.42 1.41 5.66-5.66c.39-.39 1.02-.39 1.41 0zM5.64 14.36l2.83-2.83 4 4-2.83 2.83c-.78.78-2.05.78-2.83 0L3.93 15.5l1.71-1.14zM2 20h10v2H2v-2z" fill="currentColor"/>',
+  };
+  return `<svg class="ui-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${icons[name] || ""}</svg>`;
+}
+
+function _tabIconSvg(tabId) {
+  const svgs = {
+    overview: '<svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6c.6 0 1-.4 1-1V4c0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1v8c0 .6.4 1 1 1zm0 8h6c.6 0 1-.4 1-1v-4c0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1v4c0 .6.4 1 1 1zm10 0h6c.6 0 1-.4 1-1v-8c0-.6-.4-1-1-1h-6c-.6 0-1 .4-1 1v8c0 .6.4 1 1 1zM13 4v4c0 .6.4 1 1 1h6c.6 0 1-.4 1-1V4c0-.6-.4-1-1-1h-6c-.6 0-1 .4-1 1z" fill="currentColor"/></svg>',
+    automations: '<svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h4V5.73A2 2 0 0 1 10 4a2 2 0 0 1 2-2zm-3 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm-5 5v1h4v-1h-4z" fill="currentColor"/></svg>',
+    storage: '<svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 10h16a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2zm2-7v2h2V7H6zm0 10v2h2v-2H6z" fill="currentColor"/></svg>',
+    system: '<svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 4 4 4 4 0 0 0-4-4zm8.9 3-1.8-.3a7.2 7.2 0 0 0-.7-1.6l1.1-1.5a1 1 0 0 0-.1-1.3l-1.4-1.4a1 1 0 0 0-1.3-.1L15.2 6a7.2 7.2 0 0 0-1.6-.7L13.3 3.5a1 1 0 0 0-1-.8h-2a1 1 0 0 0-1 .8l-.3 1.8a7.2 7.2 0 0 0-1.6.7L5.9 4.9a1 1 0 0 0-1.3.1L3.2 6.4a1 1 0 0 0-.1 1.3L4.2 9.2a7.2 7.2 0 0 0-.7 1.6l-1.8.3a1 1 0 0 0-.8 1v2a1 1 0 0 0 .8 1l1.8.3a7.2 7.2 0 0 0 .7 1.6l-1.1 1.5a1 1 0 0 0 .1 1.3l1.4 1.4a1 1 0 0 0 1.3.1l1.5-1.1a7.2 7.2 0 0 0 1.6.7l.3 1.8a1 1 0 0 0 1 .8h2a1 1 0 0 0 1-.8l.3-1.8a7.2 7.2 0 0 0 1.6-.7l1.5 1.1a1 1 0 0 0 1.3-.1l1.4-1.4a1 1 0 0 0 .1-1.3L19.8 15a7.2 7.2 0 0 0 .7-1.6l1.8-.3a1 1 0 0 0 .8-1v-2a1 1 0 0 0-.8-1z" fill="currentColor"/></svg>',
+  };
+  return svgs[tabId] || "";
+}
+
+function _haCookieSvg(online, safeMode = false) {
+  const gradId = online ? "haHeroCookieGradOn" : "haHeroCookieGradOff";
+  const cStart = !online
+    ? "var(--md-sys-color-error)"
+    : (safeMode ? "var(--md-sys-color-warning)" : "var(--md-sys-color-primary-filled)");
+  const cEnd = !online
+    ? "var(--md-sys-color-error)"
+    : (safeMode ? "var(--md-sys-color-warning)" : "var(--md-sys-color-primary-accent-end)");
+  const glyphColor = "var(--md-sys-color-on-primary)";
+  const statusDot = !online
+    ? "var(--md-sys-color-error)"
+    : (safeMode ? "var(--md-sys-color-warning)" : "var(--md-sys-color-success)");
+  return `
+    <svg class="ha-badge" viewBox="0 0 62 62" aria-hidden="true">
+      <defs>
+        <linearGradient id="${gradId}" x1="10%" y1="5%" x2="90%" y2="95%">
+          <stop offset="0%" stop-color="${cStart}" />
+          <stop offset="100%" stop-color="${cEnd}" />
+        </linearGradient>
+      </defs>
+      <g class="ha-cookie-bg">
+        <path d="${_SHAPE_CACHE.cookie12_62}" fill="url(#${gradId})" />
+        <path d="${_SHAPE_CACHE.cookie12_62}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" />
+      </g>
+      <!-- Home Assistant Smart-Home House & Circuit Node Tree -->
+      <path d="M31 18.5 L19.5 28.5 V41.5 H42.5 V28.5 Z" fill="none" stroke="${glyphColor}" stroke-width="2.5" stroke-linejoin="round" />
+      <path d="M31 41.5 V27.5 M31 35 L26 30.5 M31 33 L36 29" fill="none" stroke="${glyphColor}" stroke-width="2.2" stroke-linecap="round" />
+      <circle cx="31" cy="26.5" r="2.1" fill="${glyphColor}" />
+      <circle cx="25.5" cy="30" r="1.9" fill="${glyphColor}" />
+      <circle cx="36.5" cy="28.5" r="1.9" fill="${glyphColor}" />
+      <circle cx="50" cy="12" r="6" fill="var(--md-sys-color-surface-container-low)" />
+      <circle cx="50" cy="12" r="3.9" fill="${statusDot}" />
+      <circle cx="48.8" cy="10.8" r="1.1" fill="rgba(255,255,255,0.5)" />
+    </svg>
+  `;
+}
+
+function _wavyCircularGaugeSvg(pct, label, sub, tone) {
+  const cx = 56;
+  const cy = 56;
+  const R = 43.5;
+  const amp = 2.1;
+  const waves = 12;
+  const strokeVar = `var(--tone-${tone}, var(--md-sys-color-primary))`;
+  const trackVar = `color-mix(in srgb, ${strokeVar} 22%, transparent)`;
+
+  let trackSvg = "";
+  let activeSvg = "";
+
+  if (pct === null) {
+    trackSvg = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${trackVar}" stroke-width="6.5" />`;
+  } else {
+    const safe = Math.max(0, Math.min(100, pct));
+    const startTheta = -Math.PI / 2;
+    const endTheta = startTheta + (safe / 100) * Math.PI * 2;
+    const gapAng = 0.25;
+
+    if (safe <= 1.5) {
+      activeSvg = `<circle class="wavy-ring-arc" cx="${cx}" cy="${cy - R}" r="3.25" fill="${strokeVar}" />`;
+      const tStart = startTheta + gapAng;
+      const tEnd = startTheta + Math.PI * 2 - gapAng;
+      const x0 = cx + R * Math.cos(tStart);
+      const y0 = cy + R * Math.sin(tStart);
+      const x1 = cx + R * Math.cos(tEnd);
+      const y1 = cy + R * Math.sin(tEnd);
+      trackSvg = `<path d="M ${x0.toFixed(2)},${y0.toFixed(2)} A ${R},${R} 0 1 1 ${x1.toFixed(2)},${y1.toFixed(2)}" fill="none" stroke="${trackVar}" stroke-width="6.5" stroke-linecap="round" />`;
+    } else {
+      const spanDeg = (safe / 100) * 360;
+      const steps = Math.max(12, Math.round(spanDeg / 2.5));
+      let d = "";
+      for (let i = 0; i <= steps; i += 1) {
+        const theta = startTheta + (i / steps) * (endTheta - startTheta);
+        const rad = R + amp * Math.sin(waves * (theta - startTheta));
+        const x = cx + rad * Math.cos(theta);
+        const y = cy + rad * Math.sin(theta);
+        d += i === 0 ? `M ${x.toFixed(2)},${y.toFixed(2)}` : ` L ${x.toFixed(2)},${y.toFixed(2)}`;
+      }
+      activeSvg = `<path class="wavy-ring-arc" d="${d}" fill="none" stroke="${strokeVar}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" />`;
+
+      if (safe < 91) {
+        const tStart = endTheta + gapAng;
+        const tEnd = startTheta + Math.PI * 2 - gapAng;
+        if (tEnd > tStart + 0.08) {
+          const largeArc = (tEnd - tStart) > Math.PI ? 1 : 0;
+          const x0 = cx + R * Math.cos(tStart);
+          const y0 = cy + R * Math.sin(tStart);
+          const x1 = cx + R * Math.cos(tEnd);
+          const y1 = cy + R * Math.sin(tEnd);
+          trackSvg = `<path d="M ${x0.toFixed(2)},${y0.toFixed(2)} A ${R},${R} 0 ${largeArc} 1 ${x1.toFixed(2)},${y1.toFixed(2)}" fill="none" stroke="${trackVar}" stroke-width="6.5" stroke-linecap="round" />`;
+        }
+      }
+    }
+  }
+
+  return `
+    <div class="wavy-ring-wrap tone-${_esc(tone)}">
+      <svg class="wavy-ring-svg" viewBox="0 0 112 112" aria-hidden="true">
+        ${trackSvg}
+        ${activeSvg}
+      </svg>
+      <div class="wavy-ring-center">
+        <div class="wavy-ring-val">${pct !== null ? `${Math.round(pct)}%` : "--"}</div>
+        <div class="wavy-ring-lbl">${_esc(label)}</div>
+      </div>
+    </div>
+  `;
+}
+
+function _buildWavePath(totalW = 540, cy = 7, amp = 2.6, halfPeriod = 10) {
+  let d = `M 0,${cy}`;
+  const count = Math.ceil(totalW / halfPeriod);
+  for (let i = 0; i < count; i += 1) {
+    const xEnd = (i + 1) * halfPeriod;
+    const xCtrl = i * halfPeriod + halfPeriod / 2;
+    const yCtrl = i % 2 === 0 ? cy - amp : cy + amp;
+    d += ` Q ${xCtrl},${yCtrl} ${xEnd},${cy}`;
+  }
+  return d;
+}
+
+const _WAVY_LINEAR_PATH = _buildWavePath(540, 7, 2.5, 10);
+
+function _m3ProgressBarHtml(pct, tone = "primary", wavy = true) {
+  const safe = Math.max(0, Math.min(100, _num(pct, 0)));
+  const showRest = safe < 97;
+  const clipStyle = safe <= 0
+    ? "width:0;display:none"
+    : (showRest ? `width:calc(${safe.toFixed(1)}% - 3px)` : "width:100%");
+  const activeInner = wavy
+    ? `<svg class="m3-wave-svg" viewBox="0 0 540 14" preserveAspectRatio="none" aria-hidden="true">
+         <path d="${_WAVY_LINEAR_PATH}" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" />
+       </svg>`
+    : `<div class="m3-flat-fill"></div>`;
+  return `
+    <div class="m3-wavy-bar ${wavy ? "" : "flat"} tone-${_esc(tone)}">
+      <div class="m3-wave-clip" style="${clipStyle}">
+        ${activeInner}
+      </div>
+      ${showRest ? `<div class="m3-track-rest"><span class="m3-stop-dot"></span></div>` : ""}
+    </div>
+  `;
+}
+
+function _calcFlowMetrics(mbps, speedMode = "realtime") {
+  const v = Math.max(0, _num(mbps, 0) || 0);
+  if (speedMode === "off") {
+    return { rate: 0, amp: 0.48, op: 0.72, idle: false, dur: "2.20s" };
+  }
+  if (speedMode === "constant") {
+    return { rate: 1.0, amp: 0.68, op: 0.92, idle: false, dur: "2.20s" };
+  }
+  if (v < 0.05) {
+    return { rate: 0.22, amp: 0.22, op: 0.34, idle: true, dur: "6.40s" };
+  }
+  const norm = Math.min(1, Math.log10(1 + v * 2.5) / 3.4);
+  const rate = Number((0.45 + norm * 3.15).toFixed(2));
+  const amp = Number((0.34 + norm * 0.66).toFixed(2));
+  const op = Number((0.52 + norm * 0.48).toFixed(2));
+  const dur = `${(2.2 / rate).toFixed(2)}s`;
+  return { rate, amp, op, idle: false, dur };
+}
+
+const _SPECTRUM_WEIGHTS = [
+  0.24, 0.36, 0.54, 0.72, 0.88, 0.96, 0.80, 0.60, 0.42, 0.32, 0.50,
+  0.70, 0.92, 1.00, 0.84, 0.62, 0.44, 0.34, 0.54, 0.76, 0.86, 0.48,
+];
+
+function _networkBridgeHtml(style) {
+  if (style === "none") return "";
+
+  if (style === "ethernet") {
+    return `
+      <span class="bridge-pill"><span class="bridge-led down"></span> HA Core</span>
+      <div class="bridge-track fade-mask">
+        <svg class="eth-svg" viewBox="0 0 320 22" preserveAspectRatio="none" aria-hidden="true">
+          <line class="eth-dash down" x1="0" y1="6" x2="320" y2="6" stroke="var(--md-sys-color-primary)" stroke-opacity="0.34" stroke-width="1.5" stroke-dasharray="4 6" />
+          <line class="eth-dash up" x1="0" y1="16" x2="320" y2="16" stroke="var(--md-sys-color-tertiary)" stroke-opacity="0.34" stroke-width="1.5" stroke-dasharray="4 6" />
+          <g class="eth-chev down" fill="none" stroke="var(--md-sys-color-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M 152,3 L 148,6 L 152,9" opacity="1.0" />
+            <path d="M 160,3 L 156,6 L 160,9" opacity="0.65" />
+            <path d="M 168,3 L 164,6 L 168,9" opacity="0.32" />
+          </g>
+          <g class="eth-chev down lag" fill="none" stroke="var(--md-sys-color-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M 152,3 L 148,6 L 152,9" opacity="1.0" />
+            <path d="M 160,3 L 156,6 L 160,9" opacity="0.65" />
+            <path d="M 168,3 L 164,6 L 168,9" opacity="0.32" />
+          </g>
+          <g class="eth-chev up" fill="none" stroke="var(--md-sys-color-tertiary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M 152,13 L 156,16 L 152,19" opacity="0.32" />
+            <path d="M 160,13 L 164,16 L 160,19" opacity="0.65" />
+            <path d="M 168,13 L 172,16 L 168,19" opacity="1.0" />
+          </g>
+          <g class="eth-chev up lag" fill="none" stroke="var(--md-sys-color-tertiary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M 152,13 L 156,16 L 152,19" opacity="0.32" />
+            <path d="M 160,13 L 164,16 L 160,19" opacity="0.65" />
+            <path d="M 168,13 L 172,16 L 168,19" opacity="1.0" />
+          </g>
+        </svg>
+      </div>
+      <span class="bridge-pill alt">Jaringan <span class="bridge-led up"></span></span>
+    `;
+  }
+
+  if (style === "spectrum") {
+    const n = _SPECTRUM_WEIGHTS.length;
+    const barsHtml = _SPECTRUM_WEIGHTS.map((w, idx) => {
+      const edge = Math.min(idx, n - 1 - idx);
+      const edgeOp = edge === 0 ? 0.48 : (edge === 1 ? 0.72 : 0.94);
+      const barMin = (w * 0.28).toFixed(2);
+      const barMax = Math.min(1, w * 0.95).toFixed(2);
+      const delay = `${(-idx * 0.14).toFixed(2)}s`;
+      const toneCls = idx % 2 === 0 ? "down" : "up";
+      return `<span class="sp-bar ${toneCls}" style="--bar-rest:${w};--bar-min:${barMin};--bar-max:${barMax};--bar-delay:${delay};opacity:${edgeOp}"></span>`;
+    }).join("");
+    return `
+      <span class="bridge-pill">${_uiIconSvg("host", "bridge-ico")} HA Core</span>
+      <div class="bridge-track">
+        <div class="sp-wrap">${barsHtml}</div>
+      </div>
+      <span class="bridge-pill alt">${_uiIconSvg("globe", "bridge-ico")} Jaringan</span>
+    `;
+  }
+
+  if (style === "rail") {
+    return `
+      <span class="bridge-pill">${_uiIconSvg("host", "bridge-ico")} HA Core</span>
+      <div class="mid-track">
+        <div class="mid-side fade-mask">
+          <div class="fiber-rail"><span class="rail-bead down"></span></div>
+          <div class="fiber-rail"><span class="rail-bead up"></span></div>
+        </div>
+        <span class="mid-pill"><span class="mid-accent">&harr;</span><span class="mid-pill-val">LAN</span></span>
+        <div class="mid-side fade-mask">
+          <div class="fiber-rail"><span class="rail-bead down lag"></span></div>
+          <div class="fiber-rail"><span class="rail-bead up lag"></span></div>
+        </div>
+      </div>
+      <span class="bridge-pill alt">${_uiIconSvg("globe", "bridge-ico")} Jaringan</span>
+    `;
+  }
+
+  if (style === "wavy") {
+    const topWave = _buildWavePath(540, 6.5, 1.5, 13);
+    const botWave = _buildWavePath(540, 14.5, 1.5, 13);
+    return `
+      <span class="bridge-pill">HA Core</span>
+      <div class="bridge-track fade-mask">
+        <svg class="bridge-line" viewBox="0 0 540 20" preserveAspectRatio="none" aria-hidden="true">
+          <path d="${topWave}" fill="none" stroke="var(--md-sys-color-primary)" stroke-opacity="0.46" stroke-width="1.9" stroke-linecap="round" class="bridge-wave down"/>
+          <path d="${botWave}" fill="none" stroke="var(--md-sys-color-tertiary)" stroke-opacity="0.46" stroke-width="1.9" stroke-linecap="round" class="bridge-wave-rev up"/>
+        </svg>
+        <span class="wavy-cap down"></span>
+        <span class="wavy-cap up"></span>
+      </div>
+      <span class="bridge-pill alt">Jaringan</span>
+    `;
+  }
+
+  return `
+    <span class="bridge-pill">${_uiIconSvg("host", "bridge-ico")} HA Core</span>
+    <div class="bridge-track fade-mask">
+      <div class="fiber-lanes">
+        <div class="fiber-rail">
+          <span class="fiber-comet down"><span class="comet-head"></span></span>
+          <span class="fiber-comet down lag"><span class="comet-head"></span></span>
+        </div>
+        <div class="fiber-rail">
+          <span class="fiber-comet up"><span class="comet-head"></span></span>
+          <span class="fiber-comet up lag"><span class="comet-head"></span></span>
+        </div>
+      </div>
+    </div>
+    <span class="bridge-pill alt">${_uiIconSvg("globe", "bridge-ico")} Jaringan</span>
+  `;
+}
+
+function _smoothSparkSvg(values, stroke, fillId) {
+  const pts = values.length >= 2 ? values : [0, ...(values.length ? values : [0])];
+  const w = 160;
+  const h = 38;
+  const max = Math.max(1, ...pts);
+  const step = w / Math.max(1, pts.length - 1);
+  const coords = pts.map((v, i) => ({
+    x: i * step,
+    y: h - 6 - (Math.max(0, v) / max) * (h - 12),
+  }));
+
+  let linePath = `M ${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
+  for (let i = 1; i < coords.length; i += 1) {
+    const prev = coords[i - 1];
+    const curr = coords[i];
+    const cx = ((prev.x + curr.x) / 2).toFixed(1);
+    linePath += ` C ${cx},${prev.y.toFixed(1)} ${cx},${curr.y.toFixed(1)} ${curr.x.toFixed(1)},${curr.y.toFixed(1)}`;
+  }
+  const areaPath = `${linePath} L ${w},${h} L 0,${h} Z`;
+  const last = coords[coords.length - 1];
+
+  return `
+    <svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${stroke}" stop-opacity="0.30" />
+          <stop offset="100%" stop-color="${stroke}" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
+      <path d="${areaPath}" fill="url(#${fillId})" />
+      <path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round" />
+      <circle class="spark-dot-halo" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="6" fill="${stroke}" opacity="0.24" />
+      <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3.2" fill="${stroke}" />
+    </svg>
+  `;
+}
+
+function _shapeIconBadgeHtml(shapeKey, iconHtml, toneClass = "primary") {
+  const path = _SHAPE_CACHE[shapeKey] || _SHAPE_CACHE.squircle_40;
+  return `
+    <div class="m3-shape-badge ${toneClass}">
+      <svg class="m3-shape-bg" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="${path}" fill="currentColor" />
+      </svg>
+      <span class="m3-shape-fg">${iconHtml}</span>
+    </div>
+  `;
+}
+
+function _m3SwitchHtml(isOn, attrsStr) {
+  return `
+    <button class="tg-btn ${isOn ? "on" : ""}" ${attrsStr}>
+      <span class="tg-track">
+        <span class="tg-thumb">
+          ${_uiIconSvg(isOn ? "check" : "off", "tg-ico")}
+        </span>
+      </span>
+    </button>
+  `;
+}
+
+const CARD_CSS = `
+  :host {
+    display: block;
+
+    --md-ripple-hover-opacity: 0.08;
+    --md-ripple-pressed-opacity: 0.14;
+    --md-focus-ring-color: var(--md-sys-color-primary);
+    --md-switch-track-width: 52px;
+    --md-switch-track-height: 32px;
+    --md-filled-tonal-button-container-shape: 9999px;
+
+    --md-sys-motion-spring-fast-spatial: cubic-bezier(0.42, 1.67, 0.21, 0.90);
+    --md-sys-motion-spring-default-spatial: cubic-bezier(0.38, 1.21, 0.22, 1.00);
+    --md-sys-motion-spring-slow-spatial: cubic-bezier(0.39, 1.29, 0.35, 0.98);
+    --md-sys-motion-spring-fast-effects: cubic-bezier(0.31, 0.94, 0.34, 1.00);
+    --md-sys-motion-spring-default-effects: cubic-bezier(0.34, 0.80, 0.34, 1.00);
+    --md-sys-motion-spring-slow-effects: cubic-bezier(0.34, 0.88, 0.34, 1.00);
+
+    --md-sys-shape-corner-small: 10px;
+    --md-sys-shape-corner-medium: 16px;
+    --md-sys-shape-corner-large: 24px;
+    --md-sys-shape-corner-extra-large: 32px;
+    --md-sys-shape-corner-full: 9999px;
+
+    --tone-primary: var(--md-sys-color-primary);
+    --tone-secondary: var(--md-sys-color-secondary);
+    --tone-tertiary: var(--md-sys-color-tertiary);
+    --tone-warn: var(--md-sys-color-warning);
+    --tone-bad: var(--md-sys-color-error);
+  }
+
+  ha-card {
+    --md-sys-color-surface: var(--ha-card-background, var(--card-background-color, #ffffff));
+    --md-sys-color-on-surface: var(--primary-text-color, #1b1d24);
+    --md-sys-color-on-surface-variant: var(--secondary-text-color, #585f70);
+    --md-sys-color-primary: var(--primary-color, #038fc7);
+  }
+  ha-card.mode-explicit.mode-dark {
+    --md-sys-color-surface: #14161c;
+    --md-sys-color-on-surface: #e8eaf2;
+    --md-sys-color-on-surface-variant: #9aa2b4;
+  }
+  ha-card.mode-explicit.mode-light {
+    --md-sys-color-surface: #ffffff;
+    --md-sys-color-on-surface: #1b1d24;
+    --md-sys-color-on-surface-variant: #585f70;
+  }
+
+  ha-card.mode-light {
+    --md-surface-tint: color-mix(in srgb, var(--md-sys-color-primary) 22%, var(--md-sys-color-on-surface));
+    --md-sys-color-surface-container-lowest: color-mix(in srgb, var(--md-sys-color-surface) 97%, #ffffff 3%);
+    --md-sys-color-surface-container-low: color-mix(in srgb, var(--md-sys-color-surface) 96%, var(--md-surface-tint) 4%);
+    --md-sys-color-surface-container: color-mix(in srgb, var(--md-sys-color-surface) 93%, var(--md-surface-tint) 7%);
+    --md-sys-color-surface-container-high: color-mix(in srgb, var(--md-sys-color-surface) 89%, var(--md-surface-tint) 11%);
+    --md-sys-color-surface-container-highest: color-mix(in srgb, var(--md-sys-color-surface) 84%, var(--md-surface-tint) 16%);
+    --md-sys-color-outline: color-mix(in srgb, var(--md-sys-color-on-surface) 28%, transparent);
+    --md-sys-color-outline-variant: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
+
+    --md-sys-color-primary-filled: var(--md-sys-color-primary);
+    --md-sys-color-primary-accent-end: color-mix(in srgb, var(--md-sys-color-primary) 76%, var(--md-sys-color-on-surface));
+    --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-primary-container: color-mix(in srgb, var(--md-sys-color-primary) 13%, var(--md-sys-color-surface));
+    --md-sys-color-on-primary-container: color-mix(in srgb, var(--md-sys-color-primary) 64%, var(--md-sys-color-on-surface));
+
+    --md-sys-color-secondary: color-mix(in srgb, var(--md-sys-color-primary) 68%, var(--md-sys-color-on-surface-variant));
+    --md-sys-color-secondary-container: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-low));
+    --md-sys-color-on-secondary-container: var(--md-sys-color-on-primary-container);
+
+    --md-sys-color-tertiary: color-mix(in srgb, var(--md-sys-color-primary) 54%, var(--md-sys-color-on-surface-variant));
+    --md-sys-color-tertiary-container: color-mix(in srgb, var(--md-sys-color-tertiary) 13%, var(--md-sys-color-surface));
+    --md-sys-color-on-tertiary-container: color-mix(in srgb, var(--md-sys-color-tertiary) 62%, var(--md-sys-color-on-surface));
+
+    --md-sys-color-success: #15803d;
+    --md-sys-color-success-container: color-mix(in srgb, #16a34a 13%, var(--md-sys-color-surface));
+    --md-sys-color-on-success-container: #14532d;
+
+    --md-sys-color-warning: #b45309;
+    --md-sys-color-warning-container: color-mix(in srgb, #d97706 14%, var(--md-sys-color-surface));
+    --md-sys-color-on-warning-container: #78350f;
+
+    --md-sys-color-error: #dc2626;
+    --md-sys-color-error-container: color-mix(in srgb, #dc2626 13%, var(--md-sys-color-surface));
+    --md-sys-color-on-error-container: #7f1d1d;
+  }
+
+  ha-card.mode-dark {
+    --md-sys-color-primary: var(--primary-color, #41bdf5);
+    --md-surface-tint: color-mix(in srgb, var(--md-sys-color-primary) 24%, var(--md-sys-color-on-surface));
+    --md-sys-color-surface-container-lowest: color-mix(in srgb, var(--md-sys-color-surface) 94%, #000000 6%);
+    --md-sys-color-surface-container-low: color-mix(in srgb, var(--md-sys-color-surface) 95%, var(--md-surface-tint) 5%);
+    --md-sys-color-surface-container: color-mix(in srgb, var(--md-sys-color-surface) 91%, var(--md-surface-tint) 9%);
+    --md-sys-color-surface-container-high: color-mix(in srgb, var(--md-sys-color-surface) 86%, var(--md-surface-tint) 14%);
+    --md-sys-color-surface-container-highest: color-mix(in srgb, var(--md-sys-color-surface) 80%, var(--md-surface-tint) 20%);
+    --md-sys-color-outline: color-mix(in srgb, var(--md-sys-color-on-surface) 30%, transparent);
+    --md-sys-color-outline-variant: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
+
+    --md-sys-color-primary-filled: color-mix(in srgb, var(--md-sys-color-primary) 80%, #0b1220);
+    --md-sys-color-primary-accent-end: color-mix(in srgb, var(--md-sys-color-primary) 62%, #0b1220);
+    --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-primary-container: color-mix(in srgb, var(--md-sys-color-primary) 18%, var(--md-sys-color-surface));
+    --md-sys-color-on-primary-container: color-mix(in srgb, var(--md-sys-color-primary) 42%, var(--md-sys-color-on-surface));
+
+    --md-sys-color-secondary: color-mix(in srgb, var(--md-sys-color-primary) 72%, var(--md-sys-color-on-surface-variant));
+    --md-sys-color-secondary-container: color-mix(in srgb, var(--md-sys-color-primary) 16%, var(--md-sys-color-surface-container));
+    --md-sys-color-on-secondary-container: var(--md-sys-color-on-primary-container);
+
+    --md-sys-color-tertiary: color-mix(in srgb, var(--md-sys-color-primary) 62%, var(--md-sys-color-on-surface-variant));
+    --md-sys-color-tertiary-container: color-mix(in srgb, var(--md-sys-color-tertiary) 18%, var(--md-sys-color-surface));
+    --md-sys-color-on-tertiary-container: color-mix(in srgb, var(--md-sys-color-tertiary) 45%, var(--md-sys-color-on-surface));
+
+    --md-sys-color-success: #34d399;
+    --md-sys-color-success-container: color-mix(in srgb, #10b981 18%, var(--md-sys-color-surface));
+    --md-sys-color-on-success-container: #86efac;
+
+    --md-sys-color-warning: #fbbf24;
+    --md-sys-color-warning-container: color-mix(in srgb, #f59e0b 18%, var(--md-sys-color-surface));
+    --md-sys-color-on-warning-container: #fde68a;
+
+    --md-sys-color-error: #f87171;
+    --md-sys-color-error-container: color-mix(in srgb, #ef4444 19%, var(--md-sys-color-surface));
+    --md-sys-color-on-error-container: #fecaca;
+  }
+
+  /* 8 Harmonious Color Theme Presets */
+  ha-card.mode-light.theme-ha_blue {
+    --md-sys-color-primary: #038fc7;
+    --md-sys-color-primary-filled: #038fc7;
+    --md-sys-color-primary-accent-end: #026aa7;
+    --md-sys-color-tertiary: #0284c7;
+  }
+  ha-card.mode-dark.theme-ha_blue {
+    --md-sys-color-primary: #41bdf5;
+    --md-sys-color-primary-filled: #038fc7;
+    --md-sys-color-primary-accent-end: #2563eb;
+    --md-sys-color-tertiary: #38bdf8;
+  }
+  ha-card.mode-light.theme-zimaos {
+    --md-sys-color-primary: #0b57d0;
+    --md-sys-color-primary-filled: #0b57d0;
+    --md-sys-color-primary-accent-end: #0284c7;
+    --md-sys-color-tertiary: #0284c7;
+  }
+  ha-card.mode-dark.theme-zimaos {
+    --md-sys-color-primary: #6ea8fe;
+    --md-sys-color-primary-filled: #2563eb;
+    --md-sys-color-primary-accent-end: #0284c7;
+    --md-sys-color-tertiary: #38bdf8;
+  }
+  ha-card.mode-light.theme-teal {
+    --md-sys-color-primary: #0f766e;
+    --md-sys-color-primary-filled: #0f766e;
+    --md-sys-color-primary-accent-end: #0284c7;
+    --md-sys-color-tertiary: #0284c7;
+  }
+  ha-card.mode-dark.theme-teal {
+    --md-sys-color-primary: #2dd4bf;
+    --md-sys-color-primary-filled: #0d9488;
+    --md-sys-color-primary-accent-end: #0284c7;
+    --md-sys-color-tertiary: #38bdf8;
+  }
+  ha-card.mode-light.theme-violet {
+    --md-sys-color-primary: #6d28d9;
+    --md-sys-color-primary-filled: #6d28d9;
+    --md-sys-color-primary-accent-end: #4f46e5;
+    --md-sys-color-tertiary: #4f46e5;
+  }
+  ha-card.mode-dark.theme-violet {
+    --md-sys-color-primary: #a78bfa;
+    --md-sys-color-primary-filled: #7c3aed;
+    --md-sys-color-primary-accent-end: #4f46e5;
+    --md-sys-color-tertiary: #818cf8;
+  }
+  ha-card.mode-light.theme-amber {
+    --md-sys-color-primary: #b45309;
+    --md-sys-color-primary-filled: #b45309;
+    --md-sys-color-primary-accent-end: #c2410c;
+    --md-sys-color-tertiary: #d97706;
+  }
+  ha-card.mode-dark.theme-amber {
+    --md-sys-color-primary: #fbbf24;
+    --md-sys-color-primary-filled: #d97706;
+    --md-sys-color-primary-accent-end: #ea580c;
+    --md-sys-color-tertiary: #fb923c;
+  }
+  ha-card.mode-light.theme-rose {
+    --md-sys-color-primary: #be123c;
+    --md-sys-color-primary-filled: #be123c;
+    --md-sys-color-primary-accent-end: #9d174d;
+    --md-sys-color-tertiary: #db2777;
+  }
+  ha-card.mode-dark.theme-rose {
+    --md-sys-color-primary: #fb7185;
+    --md-sys-color-primary-filled: #e11d48;
+    --md-sys-color-primary-accent-end: #be185d;
+    --md-sys-color-tertiary: #f472b6;
+  }
+  ha-card.mode-light.theme-monochrome {
+    --md-sys-color-primary: #334155;
+    --md-sys-color-primary-filled: #1e293b;
+    --md-sys-color-primary-accent-end: #475569;
+    --md-sys-color-tertiary: #64748b;
+  }
+  ha-card.mode-dark.theme-monochrome {
+    --md-sys-color-primary: #cbd5e1;
+    --md-sys-color-primary-filled: #475569;
+    --md-sys-color-primary-accent-end: #334155;
+    --md-sys-color-tertiary: #94a3b8;
+  }
+
+  @keyframes haM3Pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.22); opacity: 0.55; } }
+  @keyframes haM3CookieSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes haM3Spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes haM3NavPillIn { from { transform: scaleX(0.45); opacity: 0.35; } to { transform: scaleX(1); opacity: 1; } }
+  @keyframes haM3TabSpring { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes haM3WaveSlide { from { transform: translateX(0); } to { transform: translateX(-20px); } }
+  @keyframes haFlowDownComet { 0% { left: 100%; opacity: 0; } 12% { opacity: var(--flow-down-op, 0.92); } 88% { opacity: var(--flow-down-op, 0.92); } 100% { left: -46px; opacity: 0; } }
+  @keyframes haFlowUpComet { 0% { left: -46px; opacity: 0; } 12% { opacity: var(--flow-up-op, 0.90); } 88% { opacity: var(--flow-up-op, 0.90); } 100% { left: 100%; opacity: 0; } }
+  @keyframes haFlowDownDash { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 40; } }
+  @keyframes haFlowUpDash { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
+  @keyframes haFlowDownChev { 0% { transform: translateX(170px); opacity: 0; } 14% { opacity: var(--flow-down-op, 0.95); } 86% { opacity: var(--flow-down-op, 0.95); } 100% { transform: translateX(-170px); opacity: 0; } }
+  @keyframes haFlowUpChev { 0% { transform: translateX(-170px); opacity: 0; } 14% { opacity: var(--flow-up-op, 0.95); } 86% { opacity: var(--flow-up-op, 0.95); } 100% { transform: translateX(170px); opacity: 0; } }
+  @keyframes haFlowSpecBar { 0%, 100% { transform: scaleY(calc(0.24 + var(--bar-min, 0.14) * var(--flow-amp, 0.7))); } 50% { transform: scaleY(calc(0.24 + var(--bar-max, 0.76) * var(--flow-amp, 0.7))); } }
+  @keyframes haFlowDownBead { 0% { left: 104%; opacity: 0; } 15% { opacity: var(--flow-down-op, 0.95); } 85% { opacity: var(--flow-down-op, 0.95); } 100% { left: -8px; opacity: 0; } }
+  @keyframes haFlowUpBead { 0% { left: -8px; opacity: 0; } 15% { opacity: var(--flow-up-op, 0.95); } 85% { opacity: var(--flow-up-op, 0.95); } 100% { left: 104%; opacity: 0; } }
+  @keyframes haFlowDownWave { from { transform: translateX(0); } to { transform: translateX(-26px); } }
+  @keyframes haFlowUpWave { from { transform: translateX(-26px); } to { transform: translateX(0); } }
+  @keyframes haFlowLedPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.42; transform: scale(0.84); } }
+  @keyframes haM3DotPing { 0%, 100% { transform: scale(0.92); opacity: 0.3; } 50% { transform: scale(1.55); opacity: 0.08; } }
+  @keyframes haM3SpringIn { from { opacity: 0; transform: translateY(-6px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes haM3RippleGrow { from { transform: scale(0); opacity: var(--md-ripple-pressed-opacity); } to { transform: scale(2.5); opacity: var(--md-ripple-pressed-opacity); } }
+
+  ha-card {
+    position: relative;
+    overflow: hidden;
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+    border-radius: var(--ha-card-border-radius, var(--md-sys-shape-corner-extra-large));
+    padding: 18px;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    box-shadow: 0 2px 12px -4px color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
+    box-sizing: border-box;
+    font-variant-numeric: tabular-nums;
+    font-family: "Roboto Flex", "Google Sans Flex", "Google Sans", var(--paper-font-body1_-_font-family, Roboto, "Segoe UI", "Liberation Sans", Arial, system-ui, sans-serif);
+  }
+  .compact { padding: 14px; }
+  .hidden { display: none !important; }
+  .section { margin-top: 16px; position: relative; }
+  .compact .section { margin-top: 12px; }
+  .no-anim * { animation: none !important; transition: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  button:focus-visible, a:focus-visible, [data-action]:focus-visible {
+    outline: 3px solid var(--md-focus-ring-color);
+    outline-offset: 2px;
+  }
+
+  .ui-ico { width: 15px; height: 15px; flex-shrink: 0; display: inline-block; vertical-align: -2px; }
+
+  .m3-ripple {
+    position: absolute;
+    border-radius: 50%;
+    background: currentColor;
+    pointer-events: none;
+    animation: haM3RippleGrow 320ms var(--md-sys-motion-spring-default-effects) forwards;
+    transition: opacity 260ms var(--md-sys-motion-spring-fast-effects);
+  }
+  .m3-ripple.releasing { opacity: 0 !important; }
+
+  .section-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--md-sys-color-on-surface);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .section-meta {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 11px;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  .inline-toast {
+    margin-top: 10px;
+    padding: 9px 14px;
+    border-radius: var(--md-sys-shape-corner-full);
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    animation: haM3SpringIn 350ms var(--md-sys-motion-spring-fast-spatial);
+  }
+
+  /* Editorial M3 Expressive Hero Surface */
+  .hero-card {
+    position: relative;
+    border-radius: 28px;
+    padding: 18px 20px;
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--md-sys-color-primary) 15%, var(--md-sys-color-surface-container-low)) 0%,
+      var(--md-sys-color-surface-container) 100%
+    );
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-primary) 20%, var(--md-sys-color-outline-variant));
+    color: var(--md-sys-color-on-surface);
+    overflow: hidden;
+  }
+  ha-card.is-offline .hero-card {
+    background: var(--md-sys-color-error-container);
+    border-color: color-mix(in srgb, var(--md-sys-color-error) 35%, transparent);
+    color: var(--md-sys-color-on-error-container);
+  }
+  .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .hero-meta { flex: 1; min-width: 0; }
+  .hero-eyebrow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px;
+    border-radius: var(--md-sys-shape-corner-full); font-size: 11px; font-weight: 800;
+    background: var(--md-sys-color-surface-container-lowest);
+    color: var(--md-sys-color-on-success-container);
+  }
+  .pill.warn { color: var(--md-sys-color-on-warning-container); }
+  .pill.offline { color: var(--md-sys-color-on-error-container); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--md-sys-color-success); }
+  .pill.warn .dot { background: var(--md-sys-color-warning); }
+  .pill.offline .dot { background: var(--md-sys-color-error); }
+  .pill.online .dot { animation: haM3Pulse 2.4s ease-in-out infinite; }
+
+  .hdr-title {
+    font-size: 22px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15;
+    color: var(--md-sys-color-on-surface);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .hdr-sub { margin-top: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .hdr-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 10px; border-radius: var(--md-sys-shape-corner-small); font-size: 11px; font-weight: 700;
+    background: var(--md-sys-color-surface-container-lowest);
+    color: var(--md-sys-color-on-surface-variant);
+  }
+  .hdr-chip.pill-shape { border-radius: var(--md-sys-shape-corner-full); }
+
+  .ha-badge { width: 62px; height: 62px; flex-shrink: 0; overflow: visible; }
+  .ha-cookie-bg { transform-origin: 31px 31px; animation: haM3CookieSpin 30s linear infinite; }
+
+  .hero-update-banner {
+    margin-top: 12px;
+    padding: 6px 12px;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-warning-container);
+    color: var(--md-sys-color-on-warning-container);
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 11.5px; font-weight: 700; cursor: pointer; border: none;
+  }
+
+  /* M3 Navigation Bar */
+  .tab-bar {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
+    margin-top: 14px; padding: 8px 6px;
+    border-radius: 26px;
+    background: var(--md-sys-color-surface-container);
+  }
+  .tab-btn {
+    position: relative; overflow: hidden;
+    border: none; background: transparent; color: var(--md-sys-color-on-surface-variant);
+    padding: 4px 2px; border-radius: 16px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    transition: transform 350ms var(--md-sys-motion-spring-fast-spatial);
+  }
+  .m3-nav-pill {
+    width: 56px; height: 30px; border-radius: var(--md-sys-shape-corner-full);
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--md-sys-color-on-surface-variant);
+    transition:
+      background-color 200ms var(--md-sys-motion-spring-default-effects),
+      transform 350ms var(--md-sys-motion-spring-fast-spatial);
+  }
+  .tab-btn:hover .m3-nav-pill {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-ripple-hover-opacity), transparent);
+  }
+  .tab-btn:active .m3-nav-pill { transform: scale(0.92); }
+  .tab-btn.active .m3-nav-pill {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    animation: haM3NavPillIn 350ms var(--md-sys-motion-spring-fast-spatial);
+  }
+  .m3-nav-lbl { font-size: 11.5px; font-weight: 700; line-height: 1.1; }
+  .tab-btn.active .m3-nav-lbl { color: var(--md-sys-color-on-surface); font-weight: 800; }
+  .tab-ico { width: 18px; height: 18px; flex-shrink: 0; }
+  .tab-panel.tab-enter { animation: haM3TabSpring 480ms var(--md-sys-motion-spring-default-spatial); }
+
+  /* Asymmetric Compute Bento */
+  .bento-compute { display: grid; grid-template-columns: 1.02fr 1fr; gap: 10px; }
+  .bento-hero-cpu {
+    border-radius: 28px; padding: 14px;
+    background: var(--md-sys-color-surface-container-low);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    position: relative;
+  }
+  .wavy-ring-wrap { position: relative; width: 112px; height: 112px; display: flex; align-items: center; justify-content: center; }
+  .wavy-ring-svg { width: 112px; height: 112px; display: block; }
+  .wavy-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  .wavy-ring-val { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--md-sys-color-on-surface); }
+  .wavy-ring-lbl { font-size: 11.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-top: 3px; }
+  .cpu-core-pill {
+    padding: 3px 10px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
+    font-size: 11px; font-weight: 700;
+  }
+
+  .bento-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .bento-metric-card {
+    flex: 1; border-radius: 24px; padding: 13px 15px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0;
+  }
+  .bento-metric-card.mem,
+  .bento-metric-card.st {
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface-variant);
+    border: 1px solid var(--md-sys-color-outline-variant);
+  }
+  .bento-metric-card.warn { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); }
+  .bento-metric-card.bad { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+  .bento-metric-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .bento-metric-title { font-size: 13px; font-weight: 800; color: var(--md-sys-color-on-surface); }
+  .bento-metric-sub { font-size: 11px; font-weight: 600; opacity: 0.92; white-space: nowrap; }
+  .bento-metric-pct { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--md-sys-color-on-surface); }
+
+  .hw-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .hw-chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface);
+    font-size: 11px; font-weight: 700;
+  }
+
+  /* M3 Progress Bars */
+  .m3-wavy-bar {
+    display: flex; align-items: center; gap: 5px; width: 100%; height: 14px;
+    color: var(--md-sys-color-primary);
+  }
+  .m3-wavy-bar.tone-primary { color: var(--md-sys-color-primary); }
+  .m3-wavy-bar.tone-secondary { color: var(--md-sys-color-secondary); }
+  .m3-wavy-bar.tone-tertiary { color: var(--md-sys-color-tertiary); }
+  .m3-wavy-bar.tone-warn { color: var(--md-sys-color-warning); }
+  .m3-wavy-bar.tone-bad { color: var(--md-sys-color-error); }
+  .m3-wave-clip {
+    display: block;
+    position: relative; height: 14px; overflow: hidden; border-radius: 7px; flex: 0 0 auto;
+    transition: width 500ms var(--md-sys-motion-spring-default-spatial);
+  }
+  .m3-wave-svg {
+    display: block; width: 540px; max-width: none; height: 14px;
+    animation: haM3WaveSlide 1.4s linear infinite;
+  }
+  .m3-flat-fill {
+    margin-top: 4px; width: 100%; height: 6px; border-radius: var(--md-sys-shape-corner-full); background: currentColor;
+  }
+  .m3-track-rest {
+    position: relative; flex: 1; min-width: 8px; height: 6px;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: color-mix(in srgb, currentColor 22%, transparent);
+    display: flex; align-items: center; justify-content: flex-end; padding-right: 1px;
+  }
+  .m3-stop-dot {
+    width: 4px; height: 4px; border-radius: 50%; background: currentColor; flex-shrink: 0;
+  }
+
+  /* Unified Network Telemetry Bento */
+  .net-shell {
+    border-radius: 28px; padding: 14px;
+    background: var(--md-sys-color-surface-container-low);
+    border: 1px solid var(--md-sys-color-outline-variant);
+  }
+  .flow-bridge {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 6px 10px;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    min-height: 36px; box-sizing: border-box;
+  }
+  .flow-bridge.bridge-static * { animation: none !important; }
+  .bridge-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
+    font-size: 10.5px; font-weight: 800; flex-shrink: 0; white-space: nowrap;
+  }
+  .bridge-pill.alt {
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface);
+  }
+  .bridge-ico { width: 12px; height: 12px; vertical-align: 0; }
+  .bridge-track { position: relative; flex: 1; height: 22px; min-width: 50px; overflow: hidden; display: flex; align-items: center; }
+  .fade-mask {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  }
+
+  .fiber-lanes {
+    width: 100%; height: 18px;
+    display: flex; flex-direction: column; justify-content: space-between; padding: 3px 0;
+  }
+  .fiber-rail {
+    position: relative; width: 100%; height: 2px; border-radius: var(--md-sys-shape-corner-full);
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 14%, transparent);
+  }
+  .fiber-comet {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    height: 4px; border-radius: var(--md-sys-shape-corner-full);
+    display: flex; align-items: center;
+  }
+  .fiber-comet.down {
+    width: 44px; left: 14%; justify-content: flex-start;
+    background: linear-gradient(270deg, transparent 0%, var(--md-sys-color-primary) 100%);
+    animation: haFlowDownComet var(--flow-down-base, 2.2s) linear infinite;
+  }
+  .fiber-comet.down.lag { left: 58%; animation-delay: calc(var(--flow-down-base, 2.2s) * -0.5); }
+  .fiber-comet.up {
+    width: 40px; left: 32%; justify-content: flex-end;
+    background: linear-gradient(90deg, transparent 0%, var(--md-sys-color-tertiary) 100%);
+    animation: haFlowUpComet var(--flow-up-base, 2.2s) linear infinite;
+  }
+  .fiber-comet.up.lag { left: 74%; animation-delay: calc(var(--flow-up-base, 2.2s) * -0.5); }
+  .comet-head { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .fiber-comet.down .comet-head { background: var(--md-sys-color-primary); box-shadow: 0 0 6px var(--md-sys-color-primary); }
+  .fiber-comet.up .comet-head { background: var(--md-sys-color-tertiary); box-shadow: 0 0 6px var(--md-sys-color-tertiary); }
+  .flow-bridge.is-down-idle .fiber-comet.down { opacity: 0.34; }
+  .flow-bridge.is-up-idle .fiber-comet.up { opacity: 0.34; }
+
+  .bridge-led {
+    width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+    background: var(--md-sys-color-success);
+    box-shadow: 0 0 5px var(--md-sys-color-success);
+    animation: haFlowLedPulse var(--flow-spec-base, 1.4s) ease-in-out infinite;
+  }
+  .flow-bridge.is-down-idle .bridge-led.down,
+  .flow-bridge.is-up-idle .bridge-led.up {
+    animation: none; opacity: 0.42; box-shadow: none;
+  }
+  .eth-svg { width: 100%; height: 22px; display: block; }
+  .eth-dash.down { animation: haFlowDownDash var(--flow-down-base, 2.2s) linear infinite; }
+  .eth-dash.up { animation: haFlowUpDash var(--flow-up-base, 2.2s) linear infinite; }
+  .eth-chev.down { transform: translateX(-80px); animation: haFlowDownChev var(--flow-down-base, 2.2s) linear infinite; }
+  .eth-chev.down.lag { transform: translateX(65px); animation-delay: calc(var(--flow-down-base, 2.2s) * -0.5); }
+  .eth-chev.up { transform: translateX(-65px); animation: haFlowUpChev var(--flow-up-base, 2.2s) linear infinite; }
+  .eth-chev.up.lag { transform: translateX(80px); animation-delay: calc(var(--flow-up-base, 2.2s) * -0.5); }
+
+  .sp-wrap {
+    width: 100%; height: 22px; padding: 0 4px; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: space-between; gap: 3px;
+  }
+  .sp-bar {
+    flex: 1; max-width: 6px; height: 20px; border-radius: var(--md-sys-shape-corner-full);
+    transform-origin: center; transform: scaleY(var(--bar-rest, 0.5));
+    animation: haFlowSpecBar var(--flow-spec-base, 1.8s) ease-in-out var(--bar-delay, 0s) infinite;
+  }
+  .sp-bar.down { background: var(--md-sys-color-primary); }
+  .sp-bar.up { background: var(--md-sys-color-tertiary); }
+
+  .mid-track { position: relative; flex: 1; height: 22px; display: flex; align-items: center; min-width: 50px; overflow: hidden; }
+  .mid-side { position: relative; flex: 1; height: 16px; display: flex; flex-direction: column; justify-content: space-between; padding: 3px 0; min-width: 20px; }
+  .mid-pill {
+    padding: 2px 9px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container-lowest);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px;
+    white-space: nowrap; flex-shrink: 0; margin: 0 4px; z-index: 2;
+  }
+  .mid-accent { color: var(--md-sys-color-primary); }
+  .rail-bead {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 7px; height: 7px; border-radius: 50%;
+  }
+  .rail-bead.down {
+    left: 28%; background: var(--md-sys-color-primary); box-shadow: 0 0 6px var(--md-sys-color-primary);
+    animation: haFlowDownBead var(--flow-down-base, 2.2s) linear infinite;
+  }
+  .rail-bead.down.lag { left: 58%; animation-delay: calc(var(--flow-down-base, 2.2s) * -0.5); }
+  .rail-bead.up {
+    left: 64%; background: var(--md-sys-color-tertiary); box-shadow: 0 0 6px var(--md-sys-color-tertiary);
+    animation: haFlowUpBead var(--flow-up-base, 2.2s) linear infinite;
+  }
+  .rail-bead.up.lag { left: 30%; animation-delay: calc(var(--flow-up-base, 2.2s) * -0.5); }
+
+  .bridge-line { width: 540px; max-width: none; height: 20px; flex-shrink: 0; }
+  .bridge-wave { animation: haFlowDownWave var(--flow-down-base, 2.2s) linear infinite; }
+  .bridge-wave-rev { animation: haFlowUpWave var(--flow-up-base, 2.2s) linear infinite; }
+  .wavy-cap {
+    position: absolute; transform: translate(-50%, -50%);
+    width: 22px; height: 4px; border-radius: var(--md-sys-shape-corner-full);
+  }
+  .wavy-cap.down {
+    top: 7px; left: 24%; background: var(--md-sys-color-primary); opacity: 0.9;
+    animation: haFlowDownBead var(--flow-down-base, 2.2s) linear infinite;
+  }
+  .wavy-cap.up {
+    top: 15px; left: 68%; background: var(--md-sys-color-tertiary); opacity: 0.9;
+    animation: haFlowUpBead var(--flow-up-base, 2.2s) linear infinite;
+  }
+  .spark-dot-halo { transform-box: fill-box; transform-origin: center; animation: haM3DotPing 2s ease-in-out infinite; }
+
+  .traffic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .flow-card {
+    border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; overflow: hidden;
+  }
+  .flow-card.down,
+  .flow-card.up {
+    background: var(--md-sys-color-surface-container);
+    border: 1px solid var(--md-sys-color-outline-variant);
+  }
+  .flow-card.down .flow-lbl .ui-ico { color: var(--md-sys-color-primary); }
+  .flow-card.up .flow-lbl .ui-ico { color: var(--md-sys-color-tertiary); }
+  .flow-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; white-space: nowrap; }
+  .flow-lbl { font-size: 11px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .flow-peak { font-size: 10px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flow-val { font-size: 22px; font-weight: 800; line-height: 1.1; letter-spacing: -0.025em; color: var(--md-sys-color-on-surface); }
+  .flow-unit { font-size: 11.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-left: 4px; }
+  .spark { width: 100%; height: 38px; display: block; margin-top: 2px; }
+
+  /* Shape-Shifting System Bays + Inspector */
+  .faceplate-shell {
+    border-radius: 28px; background: var(--md-sys-color-surface-container); padding: 12px;
+  }
+  .faceplate-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2px 4px 10px 4px; font-size: 11.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant);
+  }
+  .faceplate-badge {
+    padding: 3px 11px; border-radius: var(--md-sys-shape-corner-full); font-size: 10.5px; font-weight: 800;
+    background: var(--md-sys-color-success-container); color: var(--md-sys-color-on-success-container);
+  }
+  .faceplate-badge.bad { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+  .faceplate { display: grid; grid-template-columns: repeat(var(--bay-count, 4), minmax(0, 1fr)); gap: 8px; }
+  .bay-tile {
+    position: relative; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 11px 6px;
+    border-radius: 18px; cursor: pointer;
+    background: var(--md-sys-color-surface-container-lowest);
+    border: 1.5px solid transparent; min-width: 0;
+    transition:
+      border-radius 350ms var(--md-sys-motion-spring-fast-spatial),
+      transform 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 200ms var(--md-sys-motion-spring-default-effects),
+      border-color 150ms var(--md-sys-motion-spring-fast-effects);
+  }
+  .bay-tile:hover { transform: translateY(-3px); border-color: var(--md-sys-color-outline); }
+  .bay-tile:active { transform: scale(0.95); border-radius: 12px; }
+  .bay-tile.selected {
+    border-radius: 28px;
+    background: var(--md-sys-color-primary-container);
+    border-color: var(--md-sys-color-primary);
+  }
+  .bay-tile.bad { background: var(--md-sys-color-error-container); border-color: var(--md-sys-color-error); }
+  .bay-top { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; max-width: 100%; }
+  .bay-led { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .bay-size { font-size: 12px; font-weight: 800; color: var(--md-sys-color-on-surface); }
+  .bay-meta { font-size: 10px; font-weight: 600; color: var(--md-sys-color-on-surface-variant); }
+  .bay-inspector {
+    margin-top: 10px; padding: 13px 15px; border-radius: 24px;
+    background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    animation: haM3SpringIn 420ms var(--md-sys-motion-spring-default-spatial);
+    font-size: 12px;
+  }
+
+  .m3-shape-badge {
+    position: relative; width: 40px; height: 40px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .m3-shape-badge.primary { color: var(--md-sys-color-primary-container); }
+  .m3-shape-badge.secondary { color: var(--md-sys-color-secondary-container); }
+  .m3-shape-badge.tertiary { color: var(--md-sys-color-tertiary-container); }
+  .m3-shape-badge.warn { color: var(--md-sys-color-warning-container); }
+  .m3-shape-badge.bad { color: var(--md-sys-color-error-container); }
+  .m3-shape-badge.neutral { color: var(--md-sys-color-surface-container-highest); }
+  .m3-shape-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .m3-shape-fg { position: relative; z-index: 1; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; color: var(--md-sys-color-on-surface); }
+  .m3-shape-badge.primary .m3-shape-fg { color: var(--md-sys-color-on-primary-container); }
+  .m3-shape-badge.secondary .m3-shape-fg { color: var(--md-sys-color-on-secondary-container); }
+  .m3-shape-badge.tertiary .m3-shape-fg { color: var(--md-sys-color-on-tertiary-container); }
+  .m3-shape-badge.warn .m3-shape-fg { color: var(--md-sys-color-on-warning-container); }
+  .m3-shape-badge.bad .m3-shape-fg { color: var(--md-sys-color-on-error-container); }
+
+  /* Quick Stat Bento Tiles */
+  .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  .stat-tile {
+    position: relative; overflow: hidden;
+    border-radius: 22px; padding: 12px 8px; text-align: center; cursor: pointer;
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface-variant);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    transition:
+      transform 350ms var(--md-sys-motion-spring-fast-spatial),
+      border-radius 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 200ms var(--md-sys-motion-spring-fast-effects),
+      border-color 200ms var(--md-sys-motion-spring-fast-effects);
+  }
+  .stat-tile:hover {
+    transform: translateY(-3px); border-radius: 28px;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    border-color: color-mix(in srgb, var(--md-sys-color-primary) 40%, transparent);
+  }
+  .stat-tile.has-update {
+    background: var(--md-sys-color-warning-container);
+    color: var(--md-sys-color-on-warning-container);
+    border-color: color-mix(in srgb, var(--md-sys-color-warning) 30%, transparent);
+  }
+  .stat-tile:active { transform: scale(0.94); border-radius: 14px; }
+  .stat-num { font-size: 21px; font-weight: 800; line-height: 1.15; letter-spacing: -0.025em; color: var(--md-sys-color-on-surface); }
+  .stat-lbl { font-size: 10.5px; font-weight: 700; opacity: 0.92; margin-top: 3px; }
+
+  /* Segmented Lists & Connected Filter Chips */
+  .m3-seg-list { display: flex; flex-direction: column; gap: 3px; }
+  .m3-seg-item {
+    background: var(--md-sys-color-surface-container);
+    padding: 10px 14px;
+    border-radius: 6px;
+    transition:
+      border-radius 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 200ms var(--md-sys-motion-spring-default-effects),
+      margin 350ms var(--md-sys-motion-spring-fast-spatial);
+  }
+  .m3-seg-item:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px; }
+  .m3-seg-item:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
+  .m3-seg-item:only-child { border-radius: 24px; }
+  .m3-seg-item.is-expanded {
+    border-radius: 24px;
+    margin: 5px 0;
+    background: var(--md-sys-color-surface-container-high);
+  }
+
+  .toolbar { display: flex; flex-direction: column; gap: 9px; margin-bottom: 12px; }
+  .search-wrap {
+    width: 100%; box-sizing: border-box;
+    display: flex; align-items: center; gap: 9px;
+    padding: 0 16px; height: 44px;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface-variant);
+    border: 1.5px solid transparent;
+    transition: border-color 150ms var(--md-sys-motion-spring-fast-effects);
+  }
+  .search-wrap:focus-within { border-color: var(--md-sys-color-primary); background: var(--md-sys-color-surface-container-highest); }
+  .search-input {
+    width: 100%; border: none; background: transparent; color: var(--md-sys-color-on-surface);
+    padding: 8px 0; font-size: 13px; font-weight: 500; outline: none; font-family: inherit;
+  }
+
+  .filter-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+  .filter-pill {
+    position: relative; overflow: hidden;
+    padding: 7px 14px; border: none; border-radius: 8px;
+    background: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 12px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    transition:
+      border-radius 350ms var(--md-sys-motion-spring-fast-spatial),
+      transform 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 150ms var(--md-sys-motion-spring-fast-effects),
+      color 150ms var(--md-sys-motion-spring-fast-effects);
+  }
+  .filter-pill:first-child { border-top-left-radius: var(--md-sys-shape-corner-full); border-bottom-left-radius: var(--md-sys-shape-corner-full); }
+  .filter-pill:last-child { border-top-right-radius: var(--md-sys-shape-corner-full); border-bottom-right-radius: var(--md-sys-shape-corner-full); }
+  .filter-pill:active { transform: scale(0.94); }
+  .filter-pill.active {
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-primary-filled);
+    color: var(--md-sys-color-on-primary);
+    padding-left: 13px; padding-right: 15px;
+  }
+
+  .app-list { max-height: 450px; overflow-y: auto; }
+  .app-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .app-left { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; cursor: pointer; }
+  .app-meta { min-width: 0; flex: 1; }
+  .app-title { font-size: 13.5px; font-weight: 800; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--md-sys-color-on-surface); }
+  .app-sub { font-size: 11px; color: var(--md-sys-color-on-surface-variant); margin-top: 3px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .app-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .app-detail {
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--md-sys-color-outline-variant);
+    font-size: 11px; color: var(--md-sys-color-on-surface-variant);
+    display: flex; flex-direction: column; gap: 8px;
+    animation: haM3SpringIn 360ms var(--md-sys-motion-spring-default-spatial);
+  }
+  .app-detail-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .mini-btn {
+    position: relative; overflow: hidden;
+    padding: 6px 12px; border-radius: var(--md-filled-tonal-button-container-shape); border: none;
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface);
+    font-size: 11px; font-weight: 700; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 5px;
+    transition:
+      border-radius 350ms var(--md-sys-motion-spring-fast-spatial),
+      transform 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 150ms var(--md-sys-motion-spring-fast-effects);
+  }
+  .mini-btn.icon-only { padding: 7px; border-radius: 50%; }
+  .mini-btn:hover { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+  .mini-btn:active { border-radius: 10px; transform: scale(0.93); }
+  .mini-btn.tonal { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+  .mini-btn.update { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); }
+
+  /* @material/web <md-switch> Anatomy (52x32px) */
+  .tg-btn { cursor: pointer; border: none; background: transparent; padding: 0; display: inline-flex; align-items: center; }
+  .tg-track {
+    position: relative;
+    width: var(--md-switch-track-width); height: var(--md-switch-track-height);
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container-highest);
+    border: 2px solid var(--md-sys-color-outline);
+    box-sizing: border-box; flex-shrink: 0;
+    display: flex; align-items: center;
+    transition:
+      background-color 200ms var(--md-sys-motion-spring-default-effects),
+      border-color 200ms var(--md-sys-motion-spring-default-effects);
+  }
+  .tg-thumb {
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--md-sys-color-outline);
+    color: var(--md-sys-color-surface);
+    display: inline-flex; align-items: center; justify-content: center;
+    transform: translateX(6px);
+    transition:
+      transform 350ms var(--md-sys-motion-spring-fast-spatial),
+      width 350ms var(--md-sys-motion-spring-fast-spatial),
+      height 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 150ms var(--md-sys-motion-spring-fast-effects);
+  }
+  .tg-ico { width: 13px; height: 13px; }
+  .tg-btn.on .tg-track {
+    background: var(--md-sys-color-primary-filled);
+    border-color: var(--md-sys-color-primary-filled);
+  }
+  .tg-btn.on .tg-thumb {
+    width: 24px; height: 24px;
+    background: var(--md-sys-color-on-primary);
+    color: var(--md-sys-color-primary-filled);
+    transform: translateX(22px);
+  }
+  .tg-btn:active .tg-thumb { width: 28px; height: 28px; transform: translateX(0px); }
+  .tg-btn.on:active .tg-thumb { width: 28px; height: 28px; transform: translateX(20px); }
+
+  /* Storage, DB & System Containers */
+  .group-section { margin-bottom: 14px; }
+  .group-section:last-child { margin-bottom: 0; }
+  .bar-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 700; margin-bottom: 7px; gap: 8px; }
+  .kv-seg { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; }
+  .kv-seg-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .kv-sub { font-size: 11px; color: var(--md-sys-color-on-surface-variant); margin-top: 2px; }
+
+  .badge {
+    display: inline-flex; align-items: center; padding: 3px 10px;
+    border-radius: var(--md-sys-shape-corner-full); font-size: 10.5px; font-weight: 700;
+    background: var(--md-sys-color-surface-container-highest);
+    color: var(--md-sys-color-on-surface-variant);
+  }
+  .badge.ok { background: var(--md-sys-color-success-container); color: var(--md-sys-color-on-success-container); }
+  .badge.warn { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); }
+  .badge.bad { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+
+  .log-snippet {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10.5px;
+    line-height: 1.35;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: var(--md-sys-color-surface-container-low);
+    color: var(--md-sys-color-on-error-container);
+    overflow-wrap: anywhere;
+  }
+
+  .action-box { background: var(--md-sys-color-surface-container); border-radius: 24px; padding: 14px; }
+  .action-groups { display: flex; flex-wrap: wrap; gap: 10px; }
+  .pill-group { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+  .pill-btn {
+    position: relative; overflow: hidden;
+    cursor: pointer; border: none;
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    border-radius: 10px; padding: 9px 14px; font-size: 12px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition:
+      border-radius 350ms var(--md-sys-motion-spring-fast-spatial),
+      transform 350ms var(--md-sys-motion-spring-fast-spatial),
+      background-color 200ms var(--md-sys-motion-spring-default-effects);
+  }
+  .pill-btn:first-child { border-top-left-radius: var(--md-sys-shape-corner-full); border-bottom-left-radius: var(--md-sys-shape-corner-full); }
+  .pill-btn:last-child { border-top-right-radius: var(--md-sys-shape-corner-full); border-bottom-right-radius: var(--md-sys-shape-corner-full); }
+  .pill-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+  .pill-btn:active { border-radius: 12px; transform: scale(0.94); }
+  .pill-btn.tonal-alt { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface); }
+  .pill-btn.danger-tonal { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+  .pill-btn.spinning .spin-ico { display: inline-flex; animation: haM3Spin 0.7s linear infinite; }
+  .pill-btn.danger-confirm {
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-error); color: #ffffff;
+  }
+
+  .m3-dialog-card {
+    margin-top: 12px; padding: 16px; border-radius: 26px;
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+    animation: haM3SpringIn 400ms var(--md-sys-motion-spring-default-spatial);
+  }
+  .m3-dialog-head { display: flex; align-items: center; gap: 11px; margin-bottom: 8px; }
+  .m3-dialog-title { font-size: 14px; font-weight: 800; color: var(--md-sys-color-on-surface); }
+  .m3-dialog-desc { font-size: 12px; line-height: 1.4; opacity: 0.94; margin-bottom: 12px; }
+  .m3-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  .dlg-btn {
+    position: relative; overflow: hidden; cursor: pointer; border: none;
+    padding: 8px 15px; border-radius: var(--md-sys-shape-corner-full); font-size: 12px; font-weight: 800;
+    display: inline-flex; align-items: center; gap: 5px;
+    transition: transform 350ms var(--md-sys-motion-spring-fast-spatial);
+  }
+  .dlg-btn:active { transform: scale(0.94); }
+  .dlg-btn.cancel { background: var(--md-sys-color-surface-container-lowest); color: var(--md-sys-color-on-surface); }
+  .dlg-btn.confirm { background: var(--md-sys-color-error); color: #ffffff; }
+
+  .empty-msg { font-size: 12px; color: var(--md-sys-color-on-surface-variant); padding: 16px; text-align: center; background: var(--md-sys-color-surface-container); border-radius: 24px; }
+
+  @media (max-width: 500px) {
+    .bento-compute { grid-template-columns: 1fr; }
+    .traffic-grid { grid-template-columns: 1fr; }
+    .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .faceplate { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+`;
+
+class HomeAssistantSelfCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = { ...DEFAULT_CONFIG };
+    this._hass = null;
+    this._shellBuilt = false;
+    this._activeTab = "overview";
+    this._downHistory = [];
+    this._upHistory = [];
+    this._peakDown = 0;
+    this._peakUp = 0;
+    this._lastFlowStamp = "";
+    this._selectedBayId = null;
+    this._autoFilter = "all";
+    this._autoSearch = "";
+    this._expandedItemId = null;
+    this._restartCorePending = false;
+    this._restartCoreTimer = null;
+    this._rebootHostPending = false;
+    this._rebootHostTimer = null;
+    this._spinning = false;
+    this._toastMsg = "";
+    this._toastTimer = null;
+    this._discovered = null;
+    this._fp = {};
+    this._optimistic = new Map();
+    this._activeRipples = [];
+  }
+
+  static getConfigElement() {
+    return document.createElement(EDITOR_TAG);
+  }
+
+  static getStubConfig(hass) {
+    const devId = HomeAssistantSelfCard._findFirstDeviceId(hass);
+    return { ...DEFAULT_CONFIG, device_id: devId || "" };
+  }
+
+  static _findFirstDeviceId(hass) {
+    if (!hass || !hass.devices) return "";
+    for (const dev of Object.values(hass.devices)) {
+      const ids = dev.identifiers || [];
+      if (ids.some((pair) => Array.isArray(pair) && pair[0] === DOMAIN) && !dev.via_device_id) {
+        return dev.id;
+      }
+    }
+    return "";
+  }
+
+  setConfig(config) {
+    this._config = { ...DEFAULT_CONFIG, ...(config || {}) };
+    if (this._config.default_tab) {
+      this._activeTab = this._config.default_tab;
+    }
+    this._fp = {};
+    this._render();
+  }
+
+  getCardSize() {
+    return this._config.layout === "stacked" ? 9 : 6;
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6, rows: 6, min_rows: 4 };
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  disconnectedCallback() {
+    clearTimeout(this._restartCoreTimer);
+    clearTimeout(this._rebootHostTimer);
+    clearTimeout(this._toastTimer);
+  }
+
+  _setSectionHtml(domId, fpKey, fpVal, htmlBuilder) {
+    if (this._fp[fpKey] === fpVal) return false;
+    this._fp[fpKey] = fpVal;
+    const el = this.shadowRoot.getElementById(domId);
+    if (el) el.innerHTML = htmlBuilder();
+    return true;
+  }
+
+  _startHoldRipple(target, ev) {
+    if (
+      this._config.animations === false
+      || !target
+      || !ev
+      || typeof ev.clientX !== "number"
+      || typeof target.getBoundingClientRect !== "function"
+      || typeof target.appendChild !== "function"
+      || typeof document === "undefined"
+      || typeof document.createElement !== "function"
+    ) {
+      return;
+    }
+    const rect = target.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const size = Math.max(rect.width, rect.height);
+    const rip = document.createElement("span");
+    rip.className = "m3-ripple";
+    rip.style.width = `${size}px`;
+    rip.style.height = `${size}px`;
+    rip.style.left = `${ev.clientX - rect.left - size / 2}px`;
+    rip.style.top = `${ev.clientY - rect.top - size / 2}px`;
+    target.appendChild(rip);
+    this._activeRipples.push(rip);
+    return rip;
+  }
+
+  _releaseRipples() {
+    while (this._activeRipples.length > 0) {
+      const rip = this._activeRipples.shift();
+      if (!rip) continue;
+      if (rip.classList) rip.classList.add("releasing");
+      setTimeout(() => {
+        if (rip.parentNode) rip.parentNode.removeChild(rip);
+      }, 280);
+    }
+  }
+
+  _isSwitchOn(st) {
+    if (!st) return false;
+    const opt = this._optimistic.get(st.entity_id);
+    if (opt) {
+      if (Date.now() - opt.ts > 4000 || st.state === opt.target) {
+        this._optimistic.delete(st.entity_id);
+      } else {
+        return opt.target === "on";
+      }
+    }
+    return st.state === "on";
+  }
+
+  _isAutomationEnabled(auto, data) {
+    const liveState = this._hass && this._hass.states && this._hass.states[auto.entity_id];
+    const sw = (data.automationSwitches || {})[auto.entity_id];
+    const targetKey = sw ? sw.entity_id : auto.entity_id;
+    const opt = this._optimistic.get(targetKey);
+    const actualOn = liveState ? liveState.state === "on" : Boolean(auto.enabled);
+    if (opt) {
+      const targetBool = opt.target === "on";
+      if (Date.now() - opt.ts > 4000 || actualOn === targetBool) {
+        this._optimistic.delete(targetKey);
+      } else {
+        return targetBool;
+      }
+    }
+    return actualOn;
+  }
+
+  _isAddonRunning(addon, sw) {
+    if (sw) return this._isSwitchOn(sw);
+    const opt = this._optimistic.get(`addon:${addon.slug}`);
+    if (opt) {
+      const targetBool = opt.target === "on";
+      if (Date.now() - opt.ts > 4000 || Boolean(addon.running) === targetBool) {
+        this._optimistic.delete(`addon:${addon.slug}`);
+      } else {
+        return targetBool;
+      }
+    }
+    return Boolean(addon.running);
+  }
+
+  _showToast(msg) {
+    this._toastMsg = msg;
+    this._renderToast();
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => {
+      this._toastMsg = "";
+      this._renderToast();
+    }, 2600);
+  }
+
+  _ensureShell() {
+    if (this._shellBuilt) return;
+    this.shadowRoot.innerHTML = `
+      <style>${CARD_CSS}</style>
+      <ha-card id="card-root">
+        <div id="sec-header"></div>
+        <div id="sec-toast"></div>
+        <div id="tab-bar" class="tab-bar"></div>
+
+        <div id="tab-overview" class="tab-panel">
+          <div id="sec-resources" class="section"></div>
+          <div id="sec-network-wrap" class="section">
+            <div class="section-title"><span>Traffic Jaringan & Event Bus</span><span id="net-iface-meta" class="section-meta">LAN</span></div>
+            <div class="net-shell">
+              <div id="net-bridge-slot" class="flow-bridge"></div>
+              <div id="sec-network" class="traffic-grid"></div>
+            </div>
+          </div>
+          <div id="sec-bays" class="section"></div>
+          <div id="sec-stats" class="section"></div>
+        </div>
+
+        <div id="tab-automations" class="tab-panel section">
+          <div class="section-title">
+            <span>Otomasi, Integrasi & Add-on</span>
+            <span id="autos-count-lbl" class="section-meta"></span>
+          </div>
+          <div id="sec-autos-toolbar" class="toolbar">
+            <div class="search-wrap">
+              ${_uiIconSvg("probe")}
+              <input id="auto-search" class="search-input" type="search" placeholder="Cari otomasi, integrasi, atau add-on..." />
+            </div>
+            <div class="filter-pills" id="auto-filters"></div>
+          </div>
+          <div id="sec-autos" class="app-list m3-seg-list"></div>
+        </div>
+
+        <div id="tab-storage" class="tab-panel section">
+          <div id="sec-storage"></div>
+        </div>
+
+        <div id="tab-system" class="tab-panel section">
+          <div id="sec-system"></div>
+        </div>
+      </ha-card>
+    `;
+
+    const root = this.shadowRoot;
+    root.getElementById("auto-search").addEventListener("input", (ev) => {
+      this._autoSearch = ev.target.value || "";
+      this._fp.autosList = null;
+      this._renderAutomationsList(this._discovered || PREVIEW_STATES);
+    });
+    root.addEventListener("pointerdown", (ev) => {
+      const target = ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
+      if (target && !target.classList.contains("tg-btn")) {
+        this._startHoldRipple(target, ev);
+      }
+    });
+    const rel = () => this._releaseRipples();
+    root.addEventListener("pointerup", rel);
+    root.addEventListener("pointercancel", rel);
+    root.addEventListener("click", (ev) => this._handleClick(ev));
+    this._shellBuilt = true;
+  }
+
+  _discoverEntities() {
+    const hass = this._hass;
+    if (!hass || !hass.states) return PREVIEW_STATES;
+
+    const states = hass.states;
+    const entityEntries = hass.entities ? Object.values(hass.entities) : [];
+    const targetDevId = this._config.device_id || HomeAssistantSelfCard._findFirstDeviceId(hass);
+
+    let candidateIds = [];
+    if (entityEntries.length > 0) {
+      candidateIds = entityEntries
+        .filter((e) => e.platform === DOMAIN && (!targetDevId || e.device_id === targetDevId))
+        .map((e) => e.entity_id)
+        .filter((id) => Boolean(states[id]));
+    }
+
+    if (candidateIds.length === 0) {
+      candidateIds = Object.keys(states).filter((id) => {
+        const a = (states[id] && states[id].attributes) || {};
+        return id.includes("ha_self") || (a.entity_role === "system_info" && a.core_version !== undefined);
+      });
+    }
+
+    if (candidateIds.length === 0) return PREVIEW_STATES;
+
+    const res = {
+      _isPreview: false,
+      systemInfo: null,
+      systemOnline: null,
+      healthProblem: null,
+      integrationsProblem: null,
+      safeMode: null,
+      coreVersion: null,
+      coreUpdate: null,
+      uptime: null,
+      cpuUsage: null,
+      cpuTemp: null,
+      memoryUsage: null,
+      coreMemory: null,
+      storageUsage: null,
+      storageFree: null,
+      dbSize: null,
+      netDownload: null,
+      netUpload: null,
+      eventRate: null,
+      entitiesTotal: null,
+      entitiesUnavailable: null,
+      automationsActive: null,
+      integrationsLoaded: null,
+      updatesPending: null,
+      backupsTotal: null,
+      logIssues: null,
+      addonsRunning: null,
+      autoHealSwitch: null,
+      addonSwitches: {},
+      automationSwitches: {},
+      refreshButton: null,
+      restartCoreButton: null,
+      rebootHostButton: null,
+    };
+
+    for (const id of candidateIds) {
+      const st = states[id];
+      const a = st.attributes || {};
+      const role = a.entity_role;
+      const dom = id.split(".")[0];
+
+      if (dom === "sensor") {
+        if (role === "system_info" || a.entry_id !== undefined) res.systemInfo = st;
+        else if (role === "core_version" || id.endsWith("_core_version")) res.coreVersion = st;
+        else if (role === "uptime" || id.endsWith("_core_uptime")) res.uptime = st;
+        else if (role === "cpu_usage" || id.endsWith("_cpu_usage")) res.cpuUsage = st;
+        else if (role === "cpu_temperature" || id.endsWith("_cpu_temperature")) res.cpuTemp = st;
+        else if (role === "memory_usage" || id.endsWith("_memory_usage")) res.memoryUsage = st;
+        else if (role === "core_memory" || id.endsWith("_core_process")) res.coreMemory = st;
+        else if (role === "storage_usage" || id.endsWith("_storage_usage")) res.storageUsage = st;
+        else if (role === "storage_free" || id.endsWith("_storage_free_space")) res.storageFree = st;
+        else if (role === "db_size" || id.endsWith("_recorder_size")) res.dbSize = st;
+        else if (role === "net_download" || id.endsWith("_network_download")) res.netDownload = st;
+        else if (role === "net_upload" || id.endsWith("_network_upload")) res.netUpload = st;
+        else if (role === "event_rate" || id.endsWith("_bus_rate")) res.eventRate = st;
+        else if (role === "entities_total" || id.endsWith("_entities_total")) res.entitiesTotal = st;
+        else if (role === "entities_unavailable" || id.endsWith("_entities_unavailable")) res.entitiesUnavailable = st;
+        else if (role === "automations_active" || id.endsWith("_automations_active")) res.automationsActive = st;
+        else if (role === "integrations_loaded" || id.endsWith("_integrations_loaded")) res.integrationsLoaded = st;
+        else if (role === "updates_pending" || id.endsWith("_updates_pending")) res.updatesPending = st;
+        else if (role === "backups_total" || id.endsWith("_backups_total")) res.backupsTotal = st;
+        else if (role === "log_issues" || id.endsWith("_warnings_errors")) res.logIssues = st;
+        else if (role === "addons_running" || id.endsWith("_add_ons_running")) res.addonsRunning = st;
+      } else if (dom === "binary_sensor") {
+        if (role === "system_online" || id.endsWith("_system_running")) res.systemOnline = st;
+        else if (role === "health_problem" || id.endsWith("_health_problem")) res.healthProblem = st;
+        else if (role === "integrations_problem" || id.endsWith("_integrations_problem")) res.integrationsProblem = st;
+        else if (role === "safe_mode" || id.endsWith("_safe_mode")) res.safeMode = st;
+        else if (role === "core_update" || id.endsWith("_update_available")) res.coreUpdate = st;
+      } else if (dom === "switch") {
+        if (role === "auto_heal" || id.endsWith("_auto_heal_integrations")) res.autoHealSwitch = st;
+        else if (role === "addon_switch" && a.slug) res.addonSwitches[a.slug] = st;
+        else if (role === "automation_switch" && a.target_entity_id) res.automationSwitches[a.target_entity_id] = st;
+      } else if (dom === "button") {
+        if (role === "refresh" || id.endsWith("_refresh_data")) res.refreshButton = st;
+        else if (role === "restart_core" || id.endsWith("_restart_home_assistant")) res.restartCoreButton = st;
+        else if (role === "reboot_host" || id.endsWith("_reboot_host")) res.rebootHostButton = st;
+      }
+    }
+
+    return res;
+  }
+
+  _recordTraffic(downVal, upVal, downTs, upTs) {
+    const stamp = `${downVal}:${upVal}:${downTs}:${upTs}`;
+    if (this._lastFlowStamp === stamp && this._downHistory.length > 0) return;
+    this._lastFlowStamp = stamp;
+    if (downVal !== null) {
+      this._downHistory.push(downVal);
+      if (this._downHistory.length > 24) this._downHistory.shift();
+      this._peakDown = Math.max(this._peakDown, downVal);
+    }
+    if (upVal !== null) {
+      this._upHistory.push(upVal);
+      if (this._upHistory.length > 24) this._upHistory.shift();
+      this._peakUp = Math.max(this._peakUp, upVal);
+    }
+  }
+
+  _entryId() {
+    const d = this._discovered;
+    return (d && d.systemInfo && d.systemInfo.attributes && d.systemInfo.attributes.entry_id) || "";
+  }
+
+  _resolveThemeState() {
+    const colorTheme = COLOR_THEMES[this._config.color_theme] ? this._config.color_theme : "auto";
+    const themeMode = ["auto", "dark", "light"].includes(this._config.theme_mode) ? this._config.theme_mode : "auto";
+    let isDark = false;
+    if (themeMode === "dark") {
+      isDark = true;
+    } else if (themeMode === "light") {
+      isDark = false;
+    } else if (this._hass && this._hass.themes && typeof this._hass.themes.darkMode === "boolean") {
+      isDark = this._hass.themes.darkMode;
+    } else {
+      let lum = null;
+      if (typeof getComputedStyle === "function") {
+        try {
+          const cs = getComputedStyle(this);
+          const bg = cs.getPropertyValue("--ha-card-background") || cs.getPropertyValue("--card-background-color");
+          lum = _parseColorLuminance(bg);
+        } catch (_err) {
+          lum = null;
+        }
+      }
+      if (lum !== null) {
+        isDark = lum < 140;
+      } else if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+        isDark = Boolean(window.matchMedia("(prefers-color-scheme: dark)").matches);
+      }
+    }
+    return { colorTheme, themeMode, isDark, explicit: themeMode !== "auto" };
+  }
+
+  _render() {
+    this._ensureShell();
+    const data = this._discoverEntities();
+    this._discovered = data;
+
+    const root = this.shadowRoot;
+    const card = root.getElementById("card-root");
+    const online = data.systemOnline ? data.systemOnline.state === "on" : true;
+    const th = this._resolveThemeState();
+    const classes = [`mode-${th.isDark ? "dark" : "light"}`, `theme-${th.colorTheme}`];
+    if (th.explicit) classes.push("mode-explicit");
+    if (this._config.compact) classes.push("compact");
+    if (!online) classes.push("is-offline");
+    if (this._config.animations === false) classes.push("no-anim");
+    const nextClass = classes.join(" ");
+    if (card.className !== nextClass) card.className = nextClass;
+    if (card.dataset) {
+      card.dataset.colorTheme = th.colorTheme;
+      card.dataset.themeMode = th.isDark ? "dark" : "light";
+      card.dataset.explicitMode = th.explicit ? "true" : "false";
+    }
+
+    this._renderHeader(data);
+    this._renderToast();
+    this._renderTabBar();
+    this._renderResources(data);
+    this._renderNetwork(data);
+    this._renderBays(data);
+    this._renderStats(data);
+    this._renderAutomationsSection(data);
+    this._renderStorageTab(data);
+    this._renderSystemTab(data);
+    this._applyLayoutVisibility();
+  }
+
+  _applyLayoutVisibility() {
+    const root = this.shadowRoot;
+    const isStacked = this._config.layout === "stacked";
+    const tabBar = root.getElementById("tab-bar");
+    tabBar.classList.toggle("hidden", isStacked);
+
+    const panels = {
+      overview: root.getElementById("tab-overview"),
+      automations: root.getElementById("tab-automations"),
+      storage: root.getElementById("tab-storage"),
+      system: root.getElementById("tab-system"),
+    };
+    for (const [k, el] of Object.entries(panels)) {
+      const show = isStacked || this._activeTab === k;
+      const wasHidden = el.classList.contains("hidden");
+      el.classList.toggle("hidden", !show);
+      if (show && wasHidden && !isStacked) {
+        el.classList.remove("tab-enter");
+        void el.offsetWidth;
+        el.classList.add("tab-enter");
+      }
+    }
+  }
+
+  _renderToast() {
+    const html = this._toastMsg ? `<div class="inline-toast">${_esc(this._toastMsg)}</div>` : "";
+    this._setSectionHtml("sec-toast", "toast", this._toastMsg, () => html);
+  }
+
+  _renderHeader(data) {
+    const infoAttrs = (data.systemInfo && data.systemInfo.attributes) || {};
+    const title = this._config.title || infoAttrs.location_name || "Home Assistant";
+    const online = data.systemOnline ? data.systemOnline.state === "on" : true;
+    const safeMode = (data.safeMode && data.safeMode.state === "on") || Boolean(infoAttrs.safe_mode);
+    const coreVer = (data.coreVersion && data.coreVersion.state && data.coreVersion.state !== "unknown")
+      ? data.coreVersion.state
+      : (infoAttrs.core_version || "");
+    const pendingUpd = _num(data.updatesPending && data.updatesPending.state, 0) || 0;
+    const hasUpdate = (data.coreUpdate && data.coreUpdate.state === "on") || Boolean(infoAttrs.update_available) || pendingUpd > 0;
+    const uptimeStr = data.uptime ? _fmtDuration(data.uptime.state) : null;
+    const installType = infoAttrs.installation_type || (data.systemInfo && data.systemInfo.state) || "Home Assistant";
+    const verChip = coreVer && coreVer !== "Unknown"
+      ? (String(coreVer).startsWith("v") ? coreVer : `v${coreVer}`)
+      : "";
+
+    const pillCls = !online ? "offline" : (safeMode ? "warn" : "online");
+    const pillLbl = !online ? "Offline" : (safeMode ? "Safe Mode" : "Running");
+
+    const fp = `${title}|${online}|${safeMode}|${coreVer}|${hasUpdate}|${pendingUpd}|${uptimeStr}|${installType}`;
+    this._setSectionHtml("sec-header", "header", fp, () => `
+      <div class="hero-card">
+        <div class="hero-top">
+          <div class="hero-meta">
+            <div class="hero-eyebrow">
+              <span class="pill ${pillCls}">
+                <span class="dot"></span>${pillLbl}
+              </span>
+              ${infoAttrs.mode === "remote" ? `<span class="hdr-chip pill-shape">Remote API</span>` : ""}
+            </div>
+            <div class="hdr-title">${_esc(title)}</div>
+            <div class="hdr-sub">
+              ${installType ? `<span class="hdr-chip">${_esc(installType)}</span>` : ""}
+              ${verChip ? `<span class="hdr-chip pill-shape">${_esc(verChip)}</span>` : ""}
+              ${uptimeStr ? `<span class="hdr-chip pill-shape">${_uiIconSvg("clock")} ${_esc(uptimeStr)}</span>` : ""}
+            </div>
+          </div>
+          ${_haCookieSvg(online, safeMode)}
+        </div>
+        ${hasUpdate ? `
+          <button class="hero-update-banner" data-action="jump-tab" data-tab="system">
+            ${_uiIconSvg("update")}
+            <span>${pendingUpd > 0 ? `${pendingUpd} Update Tersedia` : "Update Home Assistant Tersedia"}</span>
+          </button>
+        ` : ""}
+      </div>
+    `);
+  }
+
+  _renderTabBar() {
+    const tabs = [
+      ["overview", "Ringkasan"],
+      ["automations", "Otomasi"],
+      ["storage", "Storage & DB"],
+      ["system", "Sistem"],
+    ];
+    const fp = `${this._activeTab}|${this._config.layout}`;
+    this._setSectionHtml("tab-bar", "tabBar", fp, () =>
+      tabs.map(([id, lbl]) => `
+        <button class="tab-btn ${this._activeTab === id ? "active" : ""}" data-action="tab" data-tab="${id}">
+          <span class="m3-nav-pill">${_tabIconSvg(id)}</span>
+          <span class="m3-nav-lbl">${lbl}</span>
+        </button>
+      `).join("")
+    );
+  }
+
+  _renderResources(data) {
+    const el = this.shadowRoot.getElementById("sec-resources");
+    if (this._config.show_resources === false) {
+      el.classList.add("hidden");
+      return;
+    }
+    el.classList.remove("hidden");
+
+    const cpuPct = data.cpuUsage ? _num(data.cpuUsage.state) : null;
+    const memPct = data.memoryUsage ? _num(data.memoryUsage.state) : null;
+    const stPct = data.storageUsage ? _num(data.storageUsage.state) : null;
+
+    const memAttrs = (data.memoryUsage && data.memoryUsage.attributes) || {};
+    const stAttrs = (data.storageUsage && data.storageUsage.attributes) || {};
+    const cpuAttrs = (data.cpuUsage && data.cpuUsage.attributes) || {};
+    const entAttrs = (data.entitiesTotal && data.entitiesTotal.attributes) || {};
+    const logAttrs = (data.logIssues && data.logIssues.attributes) || (stAttrs.logs || {});
+
+    const coreRss = data.coreMemory ? _num(data.coreMemory.state) : _num(memAttrs.core_rss_mb);
+    const memSub = (memAttrs.used_gb !== undefined && memAttrs.total_gb)
+      ? `${memAttrs.used_gb}/${memAttrs.total_gb} GB${coreRss !== null ? ` • Core ${Math.round(coreRss)} MB` : ""}`
+      : (coreRss !== null ? `Core ${Math.round(coreRss)} MB` : "");
+    const stSub = _fmtGbPair(stAttrs.used_gb, stAttrs.total_gb);
+    const cpuSub = cpuAttrs.cores
+      ? `${cpuAttrs.cores} Core${cpuAttrs.load_1m !== null && cpuAttrs.load_1m !== undefined ? ` • Load ${cpuAttrs.load_1m}` : ""}`
+      : "";
+
+    const cpuTemp = data.cpuTemp ? _num(data.cpuTemp.state) : _num(cpuAttrs.temperature);
+    const dbSize = data.dbSize ? _num(data.dbSize.state) : _num((stAttrs.recorder || {}).db_size_mb);
+    const evtRate = data.eventRate ? _num(data.eventRate.state) : null;
+    const totalEnt = data.entitiesTotal ? _num(data.entitiesTotal.state) : null;
+    const logErrs = _num(logAttrs.errors, 0) || 0;
+    const logWarns = _num(logAttrs.warnings, 0) || 0;
+
+    const chips = [];
+    if (cpuTemp !== null) chips.push(["temp", `CPU: ${cpuTemp}°C`]);
+    if (dbSize !== null && dbSize > 0) chips.push(["db", `DB: ${dbSize >= 100 ? Math.round(dbSize) : dbSize.toFixed(1)} MB`]);
+    if (evtRate !== null) chips.push(["pulse", `Event: ${Math.round(evtRate)}/mnt`]);
+    if (totalEnt !== null) chips.push(["puzzle", `Entitas: ${Math.round(totalEnt)}${entAttrs.devices_total ? ` (${entAttrs.devices_total} Dev)` : ""}`]);
+    if (logErrs > 0 || logWarns > 0) chips.push(["warning", `Log: ${logErrs} Err / ${logWarns} Warn`]);
+
+    const fp = `${cpuPct}|${memPct}|${stPct}|${memSub}|${stSub}|${cpuSub}|${chips.map((c) => c[1]).join(",")}`;
+    this._setSectionHtml("sec-resources", "resources", fp, () => {
+      const cpuTone = cpuPct !== null && cpuPct > 85 ? "bad" : (cpuPct !== null && cpuPct > 70 ? "warn" : "primary");
+      const memTone = memPct !== null && memPct > 85 ? "bad" : (memPct !== null && memPct > 75 ? "warn" : "primary");
+      const stTone = stPct !== null && stPct > 90 ? "bad" : (stPct !== null && stPct > 75 ? "warn" : "tertiary");
+      const memCardCls = memTone === "bad" ? "bad" : (memTone === "warn" ? "warn" : "mem");
+      const stCardCls = stTone === "bad" ? "bad" : (stTone === "warn" ? "warn" : "st");
+      return `
+        <div class="section-title"><span>Sumber Daya Home Assistant</span></div>
+        <div class="bento-compute">
+          <div class="bento-hero-cpu">
+            ${_wavyCircularGaugeSvg(cpuPct, "CPU", cpuSub, cpuTone)}
+            ${cpuSub ? `<span class="cpu-core-pill">${_esc(cpuSub)}</span>` : ""}
+          </div>
+          <div class="bento-stack">
+            <div class="bento-metric-card ${memCardCls}">
+              <div class="bento-metric-head">
+                <div>
+                  <div class="bento-metric-title">Memori</div>
+                  ${memSub ? `<div class="bento-metric-sub">${_esc(memSub)}</div>` : ""}
+                </div>
+                <div class="bento-metric-pct">${memPct !== null ? `${Math.round(memPct)}%` : "--"}</div>
+              </div>
+              ${_m3ProgressBarHtml(memPct ?? 0, memTone, false)}
+            </div>
+            <div class="bento-metric-card ${stCardCls}">
+              <div class="bento-metric-head">
+                <div>
+                  <div class="bento-metric-title">Storage</div>
+                  ${stSub ? `<div class="bento-metric-sub">${_esc(stSub)}</div>` : ""}
+                </div>
+                <div class="bento-metric-pct">${stPct !== null ? `${Math.round(stPct)}%` : "--"}</div>
+              </div>
+              ${_m3ProgressBarHtml(stPct ?? 0, stTone, true)}
+            </div>
+          </div>
+        </div>
+        ${chips.length ? `<div class="hw-chips">${chips.map(([ico, txt]) => `<span class="hw-chip">${_uiIconSvg(ico)} ${_esc(txt)}</span>`).join("")}</div>` : ""}
+      `;
+    });
+  }
+
+  _syncNetworkBridgeMotion(bridgeSlot, netStyle, speedMode, downVal, upVal, ifaces) {
+    if (!bridgeSlot) return;
+    const effectiveMode = this._config.animations === false ? "off" : speedMode;
+    const downM = _calcFlowMetrics(downVal, effectiveMode);
+    const upM = _calcFlowMetrics(upVal, effectiveMode);
+
+    const classes = ["flow-bridge", `style-${netStyle}`];
+    if (effectiveMode === "off") classes.push("bridge-static");
+    if (downM.idle) classes.push("is-down-idle");
+    if (upM.idle) classes.push("is-up-idle");
+    if (downM.idle && upM.idle) classes.push("is-idle");
+    const nextCls = classes.join(" ");
+    if (bridgeSlot.className !== nextCls) bridgeSlot.className = nextCls;
+
+    if (bridgeSlot.dataset) {
+      bridgeSlot.dataset.netStyle = netStyle;
+      bridgeSlot.dataset.speedMode = effectiveMode;
+      bridgeSlot.dataset.downRate = downM.rate.toFixed(2);
+      bridgeSlot.dataset.upRate = upM.rate.toFixed(2);
+    }
+
+    if (bridgeSlot.style && typeof bridgeSlot.style.setProperty === "function") {
+      const combAmp = Math.max(downM.amp, upM.amp).toFixed(2);
+      bridgeSlot.style.setProperty("--flow-amp", combAmp);
+      bridgeSlot.style.setProperty("--flow-down-op", String(downM.op));
+      bridgeSlot.style.setProperty("--flow-up-op", String(upM.op));
+
+      if (typeof bridgeSlot.getAnimations === "function" && effectiveMode !== "off") {
+        bridgeSlot.style.setProperty("--flow-down-base", "2.20s");
+        bridgeSlot.style.setProperty("--flow-up-base", "2.20s");
+        bridgeSlot.style.setProperty("--flow-spec-base", "1.80s");
+        const combRate = Math.max(downM.rate, upM.rate);
+        for (const anim of bridgeSlot.getAnimations({ subtree: true })) {
+          const name = String(anim.animationName || "");
+          try {
+            if (name.startsWith("haFlowDown")) {
+              anim.playbackRate = downM.rate;
+            } else if (name.startsWith("haFlowUp")) {
+              anim.playbackRate = upM.rate;
+            } else if (name.startsWith("haFlowSpec") || name.startsWith("haFlowLed")) {
+              anim.playbackRate = combRate;
+            }
+          } catch (_err) {
+            // Defensive guard across partial Web Animations implementations
+          }
+        }
+      } else {
+        bridgeSlot.style.setProperty("--flow-down-base", downM.dur);
+        bridgeSlot.style.setProperty("--flow-up-base", upM.dur);
+        const combDur = Math.min(parseFloat(downM.dur), parseFloat(upM.dur));
+        bridgeSlot.style.setProperty("--flow-spec-base", `${Math.max(0.45, combDur).toFixed(2)}s`);
+      }
+    }
+
+    if (netStyle === "rail" && typeof bridgeSlot.querySelector === "function") {
+      const pillVal = bridgeSlot.querySelector(".mid-pill-val");
+      if (pillVal) {
+        const shortIface = String(ifaces || "LAN").split(",")[0].trim() || "LAN";
+        const total = (downVal || 0) + (upVal || 0);
+        const label = (downVal === null && upVal === null)
+          ? shortIface
+          : (total < 0.05
+              ? `${shortIface} • Idle`
+              : `${shortIface} • ${total >= 10 ? total.toFixed(0) : total.toFixed(1)} Mbps`);
+        if (pillVal.textContent !== label) pillVal.textContent = label;
+      }
+    }
+  }
+
+  _renderNetwork(data) {
+    const wrap = this.shadowRoot.getElementById("sec-network-wrap");
+    if (!wrap) return;
+    if (this._config.show_network === false) {
+      wrap.classList.add("hidden");
+      return;
+    }
+    wrap.classList.remove("hidden");
+
+    const downVal = data.netDownload ? _num(data.netDownload.state) : null;
+    const upVal = data.netUpload ? _num(data.netUpload.state) : null;
+    const downTs = data.netDownload ? data.netDownload.last_updated || "" : "";
+    const upTs = data.netUpload ? data.netUpload.last_updated || "" : "";
+    this._recordTraffic(downVal, upVal, downTs, upTs);
+
+    const rawIfaces = data.netDownload && data.netDownload.attributes && data.netDownload.attributes.interfaces;
+    const ifaces = (Array.isArray(rawIfaces) && rawIfaces.length ? rawIfaces.join(", ") : "LAN");
+    const evtRate = data.eventRate ? _num(data.eventRate.state) : null;
+    const metaText = evtRate !== null ? `${ifaces} • ${Math.round(evtRate)} evt/mnt` : ifaces;
+    const metaEl = this.shadowRoot.getElementById("net-iface-meta");
+    if (metaEl && metaEl.textContent !== metaText) metaEl.textContent = metaText;
+
+    const netStyle = NETWORK_STYLES[this._config.network_style] ? this._config.network_style : "fiber";
+    const speedMode = NETWORK_SPEED_MODES[this._config.network_speed_mode] ? this._config.network_speed_mode : "realtime";
+    const bridgeSlot = this.shadowRoot.getElementById("net-bridge-slot");
+    if (bridgeSlot) {
+      if (netStyle === "none") {
+        bridgeSlot.classList.add("hidden");
+      } else {
+        bridgeSlot.classList.remove("hidden");
+        this._setSectionHtml("net-bridge-slot", "netBridge", netStyle, () => _networkBridgeHtml(netStyle));
+        this._syncNetworkBridgeMotion(bridgeSlot, netStyle, speedMode, downVal, upVal, ifaces);
+      }
+    }
+
+    const fp = `${downVal}|${upVal}|${this._downHistory.join(",")}|${this._upHistory.join(",")}`;
+    this._setSectionHtml("sec-network", "network", fp, () => `
+      <div class="flow-card down">
+        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("down")} Download</span><span class="flow-peak">Maks ${this._peakDown.toFixed(1)}</span></div>
+        <div class="flow-val">${downVal !== null ? downVal.toFixed(2) : "--"}<span class="flow-unit">Mbit/s</span></div>
+        ${_smoothSparkSvg(this._downHistory, "var(--md-sys-color-primary)", "haDownGrad")}
+      </div>
+      <div class="flow-card up">
+        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("up")} Upload</span><span class="flow-peak">Maks ${this._peakUp.toFixed(1)}</span></div>
+        <div class="flow-val">${upVal !== null ? upVal.toFixed(2) : "--"}<span class="flow-unit">Mbit/s</span></div>
+        ${_smoothSparkSvg(this._upHistory, "var(--md-sys-color-tertiary)", "haUpGrad")}
+      </div>
+    `);
+  }
+
+  _renderBays(data) {
+    const el = this.shadowRoot.getElementById("sec-bays");
+    if (this._config.show_storage === false) {
+      el.classList.add("hidden");
+      return;
+    }
+    const stAttrs = (data.storageUsage && data.storageUsage.attributes) || {};
+    const bays = Array.isArray(stAttrs.system_bays) ? stAttrs.system_bays : [];
+    if (!bays.length) {
+      el.classList.add("hidden");
+      return;
+    }
+    el.classList.remove("hidden");
+
+    const allHealthy = bays.every((b) => b.healthy !== false);
+    const selected = bays.find((b) => b.id === this._selectedBayId) || null;
+    const bayIcon = (id) => {
+      if (id === "recorder_db") return "db";
+      if (id === "integrations_core") return "puzzle";
+      if (id === "backups_logs") return "archive";
+      return "disk";
+    };
+
+    const fp = `${JSON.stringify(bays)}|${this._selectedBayId}|${allHealthy}`;
+    this._setSectionHtml("sec-bays", "bays", fp, () => `
+      <div class="section-title"><span>Slot Sistem HA</span><span class="section-meta">Klik modul untuk detail</span></div>
+      <div class="faceplate-shell">
+        <div class="faceplate-bar">
+          <span>Subsistem Runtime (${bays.length} Modul)</span>
+          <span class="faceplate-badge ${allHealthy ? "" : "bad"}">${allHealthy ? "Semua Sehat" : "Periksa Modul"}</span>
+        </div>
+        <div class="faceplate" style="--bay-count:${Math.min(Math.max(bays.length, 1), 4)}">
+          ${bays.map((b) => {
+            const ok = b.healthy !== false;
+            const sel = this._selectedBayId === b.id;
+            const ledColor = !ok ? "var(--md-sys-color-error)" : "var(--md-sys-color-success)";
+            const shapeKey = sel
+              ? "cookie12_40"
+              : (b.id === "recorder_db" || b.id === "integrations_core" ? "clover4_40" : "squircle_40");
+            const toneClass = !ok ? "bad" : (sel ? "primary" : "neutral");
+            return `
+              <div class="bay-tile ${ok ? "" : "bad"} ${sel ? "selected" : ""}" data-action="inspect-bay" data-bay-id="${_esc(b.id)}">
+                <div class="bay-top">
+                  <span class="bay-led" style="background:${ledColor}"></span>
+                  <span>${_esc(b.name)}</span>
+                </div>
+                ${_shapeIconBadgeHtml(shapeKey, _uiIconSvg(bayIcon(b.id)), toneClass)}
+                <div class="bay-size">${_esc(b.metric || "--")}</div>
+                <div class="bay-meta">${_esc(b.meta || b.kind || "")}</div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </div>
+      ${selected ? `
+        <div class="bay-inspector">
+          <div>
+            <strong>${_esc(selected.name)} (${_esc(selected.kind || "SYSTEM")})</strong>
+            <div style="font-size:11px;margin-top:2px;opacity:0.92">${_esc(selected.detail || selected.meta || "")}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="badge ${selected.healthy !== false ? "ok" : "bad"}">${selected.healthy !== false ? "Sehat" : "Perhatian"}</span>
+          </div>
+        </div>
+      ` : ""}
+    `);
+  }
+
+  _renderStats(data) {
+    const autoAttrs = (data.automationsActive && data.automationsActive.attributes) || {};
+    const intAttrs = (data.integrationsLoaded && data.integrationsLoaded.attributes) || {};
+    const entAttrs = (data.entitiesTotal && data.entitiesTotal.attributes) || {};
+    const autoOn = _num(data.automationsActive && data.automationsActive.state, _num(autoAttrs.enabled, 0)) || 0;
+    const autoTotal = _num(autoAttrs.total, (autoAttrs.automations || []).length) || 0;
+    const intLoaded = _num(data.integrationsLoaded && data.integrationsLoaded.state, _num(intAttrs.loaded, 0)) || 0;
+    const intTotal = _num(intAttrs.total, (intAttrs.integrations || []).length) || 0;
+    const unavail = _num(data.entitiesUnavailable && data.entitiesUnavailable.state, _num(entAttrs.unavailable, 0)) || 0;
+    const updates = _num(data.updatesPending && data.updatesPending.state, 0) || 0;
+
+    const fp = `${autoOn}|${autoTotal}|${intLoaded}|${intTotal}|${unavail}|${updates}`;
+    this._setSectionHtml("sec-stats", "stats", fp, () => `
+      <div class="stat-grid">
+        <div class="stat-tile" data-action="jump-autos" data-filter="all">
+          <div class="stat-num">${autoOn}/${autoTotal}</div>
+          <div class="stat-lbl">Otomasi Aktif</div>
+        </div>
+        <div class="stat-tile" data-action="jump-autos" data-filter="integrations">
+          <div class="stat-num">${intLoaded}/${intTotal}</div>
+          <div class="stat-lbl">Integrasi</div>
+        </div>
+        <div class="stat-tile ${unavail > 0 ? "has-update" : ""}" data-action="jump-tab" data-tab="storage">
+          <div class="stat-num">${unavail}</div>
+          <div class="stat-lbl">Entitas Unavail</div>
+        </div>
+        <div class="stat-tile ${updates > 0 ? "has-update" : ""}" data-action="jump-tab" data-tab="system">
+          <div class="stat-num">${updates}</div>
+          <div class="stat-lbl">Update Pending</div>
+        </div>
+      </div>
+    `);
+  }
+
+  _renderAutomationsSection(data) {
+    const el = this.shadowRoot.getElementById("sec-autos");
+    if (this._config.show_automations === false) {
+      el.innerHTML = `<div class="empty-msg">Daftar otomasi & integrasi disembunyikan di konfigurasi card.</div>`;
+      return;
+    }
+
+    const infoAttrs = (data.systemInfo && data.systemInfo.attributes) || {};
+    const addons = Array.isArray(infoAttrs.addons) ? infoAttrs.addons : [];
+    const hasAddons = Boolean(infoAttrs.addons_available) || addons.length > 0;
+
+    const filterDef = [
+      ["all", "Semua"],
+      ["enabled", "Aktif"],
+      ["disabled", "Nonaktif"],
+      ["integrations", "Integrasi"],
+    ];
+    if (hasAddons) {
+      filterDef.push(["addons", "Add-ons"]);
+    }
+    if (this._autoFilter === "addons" && !hasAddons) {
+      this._autoFilter = "all";
+    }
+
+    this._setSectionHtml("auto-filters", "autoFilters", `${this._autoFilter}|${hasAddons}`, () =>
+      filterDef.map(([id, lbl]) => {
+        const active = this._autoFilter === id;
+        return `
+          <button class="filter-pill ${active ? "active" : ""}" data-action="filter-autos" data-filter="${id}">
+            ${active ? _uiIconSvg("check") : ""}
+            <span>${lbl}</span>
+          </button>
+        `;
+      }).join("")
+    );
+
+    this._renderAutomationsList(data);
+  }
+
+  _renderAutomationsList(data) {
+    const maxItems = Math.max(1, Number(this._config.max_items || this._config.max_apps || 12));
+    const q = this._autoSearch.trim().toLowerCase();
+    const countLbl = this.shadowRoot.getElementById("autos-count-lbl");
+
+    if (this._autoFilter === "integrations") {
+      const intAttrs = (data.integrationsLoaded && data.integrationsLoaded.attributes) || {};
+      const rawInts = Array.isArray(intAttrs.integrations) ? intAttrs.integrations : [];
+      const filtered = rawInts.filter((item) => {
+        if (!q) return true;
+        return `${item.title || ""} ${item.domain || ""} ${item.state || ""}`.toLowerCase().includes(q);
+      });
+      const shown = filtered.slice(0, maxItems);
+      if (countLbl) countLbl.textContent = `${shown.length} / ${filtered.length} integrasi`;
+
+      const fp = `int|${JSON.stringify(shown)}|${q}|${this._expandedItemId}`;
+      this._setSectionHtml("sec-autos", "autosList", fp, () => {
+        if (!shown.length) return `<div class="empty-msg">Tidak ada integrasi yang cocok dengan pencarian.</div>`;
+        return shown.map((item) => {
+          const ok = item.state === "loaded";
+          const expanded = this._expandedItemId === item.entry_id;
+          return `
+            <div class="m3-seg-item app-row ${expanded ? "is-expanded" : ""}">
+              <div class="app-top">
+                <div class="app-left" data-action="expand-item" data-item-id="${_esc(item.entry_id)}">
+                  ${_shapeIconBadgeHtml(ok ? "clover4_40" : "squircle_40", _uiIconSvg("puzzle"), ok ? "primary" : "bad")}
+                  <div class="app-meta">
+                    <div class="app-title">
+                      <span>${_esc(item.title || item.domain)}</span>
+                      ${item.is_custom ? `<span class="badge warn">Custom</span>` : ""}
+                    </div>
+                    <div class="app-sub">
+                      <span class="badge ${ok ? "ok" : "bad"}">${_esc(item.state || "unknown")}</span>
+                      <span>${_esc(item.domain)}</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="app-actions">
+                  <button class="mini-btn tonal" data-action="reload-integration" data-entry-id="${_esc(item.entry_id)}" title="Reload Integrasi">
+                    ${_uiIconSvg("refresh")} Reload
+                  </button>
+                </div>
+              </div>
+              ${expanded ? `
+                <div class="app-detail">
+                  <div>Domain: <strong>${_esc(item.domain)}</strong> • Entry ID: <code>${_esc(item.entry_id)}</code> • Tipe: ${item.is_custom ? "Custom Component" : "Built-in Core"}</div>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }).join("");
+      });
+      return;
+    }
+
+    if (this._autoFilter === "addons") {
+      const infoAttrs = (data.systemInfo && data.systemInfo.attributes) || {};
+      const rawAddons = Array.isArray(infoAttrs.addons) ? infoAttrs.addons : [];
+      const filtered = rawAddons.filter((a) => {
+        if (!q) return true;
+        return `${a.name || ""} ${a.slug || ""} ${a.version || ""}`.toLowerCase().includes(q);
+      });
+      const shown = filtered.slice(0, maxItems);
+      if (countLbl) countLbl.textContent = `${shown.length} / ${filtered.length} add-on`;
+
+      const fp = `addons|${JSON.stringify(shown)}|${q}|${this._expandedItemId}|${[...this._optimistic.entries()].map(([k, v]) => `${k}:${v.target}`).join(",")}`;
+      this._setSectionHtml("sec-autos", "autosList", fp, () => {
+        if (!shown.length) return `<div class="empty-msg">Tidak ada add-on Supervisor yang cocok.</div>`;
+        return shown.map((addon) => {
+          const sw = (data.addonSwitches || {})[addon.slug];
+          const running = this._isAddonRunning(addon, sw);
+          const expanded = this._expandedItemId === addon.slug;
+          const swEntity = sw ? sw.entity_id : "";
+          return `
+            <div class="m3-seg-item app-row ${expanded ? "is-expanded" : ""}">
+              <div class="app-top">
+                <div class="app-left" data-action="expand-item" data-item-id="${_esc(addon.slug)}">
+                  ${_shapeIconBadgeHtml(running ? "clover4_40" : "squircle_40", _uiIconSvg("puzzle"), running ? "primary" : "neutral")}
+                  <div class="app-meta">
+                    <div class="app-title">
+                      <span>${_esc(addon.name || addon.slug)}</span>
+                      ${addon.update_available ? `<span class="badge warn">Update</span>` : ""}
+                    </div>
+                    <div class="app-sub">
+                      <span class="badge ${running ? "ok" : ""}">${running ? "Berjalan" : "Berhenti"}</span>
+                      ${addon.version ? `<span>v${_esc(addon.version)}</span>` : ""}
+                    </div>
+                  </div>
+                </div>
+                <div class="app-actions">
+                  ${addon.update_available ? `<button class="mini-btn icon-only update" data-action="addon-action" data-slug="${_esc(addon.slug)}" data-addon-cmd="update" title="Update Add-on">${_uiIconSvg("update")}</button>` : ""}
+                  <button class="mini-btn icon-only" data-action="addon-action" data-slug="${_esc(addon.slug)}" data-addon-cmd="restart" title="Restart Add-on">${_uiIconSvg("restart")}</button>
+                  ${_m3SwitchHtml(running, `data-action="toggle-addon" data-slug="${_esc(addon.slug)}" data-entity="${_esc(swEntity)}" data-running="${running ? "1" : "0"}" aria-label="Toggle ${_esc(addon.name || addon.slug)}"`)}
+                </div>
+              </div>
+              ${expanded ? `
+                <div class="app-detail">
+                  <div>Slug: <strong>${_esc(addon.slug)}</strong> • Versi: ${_esc(addon.version || "-")}${addon.version_latest ? ` (Terbaru: ${_esc(addon.version_latest)})` : ""}</div>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }).join("");
+      });
+      return;
+    }
+
+    const autoAttrs = (data.automationsActive && data.automationsActive.attributes) || {};
+    const rawAutos = Array.isArray(autoAttrs.automations) ? autoAttrs.automations : [];
+    const filtered = rawAutos.filter((auto) => {
+      const enabled = this._isAutomationEnabled(auto, data);
+      if (this._autoFilter === "enabled" && !enabled) return false;
+      if (this._autoFilter === "disabled" && enabled) return false;
+      if (q) {
+        const hay = `${auto.name || ""} ${auto.entity_id || ""} ${auto.mode || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const shown = filtered.slice(0, maxItems);
+    if (countLbl) countLbl.textContent = `${shown.length} / ${filtered.length} tampil`;
+
+    const fp = `auto|${JSON.stringify(shown)}|${this._autoFilter}|${q}|${this._expandedItemId}|${[...this._optimistic.entries()].map(([k, v]) => `${k}:${v.target}`).join(",")}`;
+    this._setSectionHtml("sec-autos", "autosList", fp, () => {
+      if (!shown.length) {
+        return `<div class="empty-msg">Tidak ada otomasi yang cocok dengan filter.</div>`;
+      }
+      return shown.map((auto) => {
+        const enabled = this._isAutomationEnabled(auto, data);
+        const expanded = this._expandedItemId === auto.entity_id;
+        const sw = (data.automationSwitches || {})[auto.entity_id];
+        const swEntity = sw ? sw.entity_id : "";
+
+        return `
+          <div class="m3-seg-item app-row ${enabled ? "running" : ""} ${expanded ? "is-expanded" : ""}">
+            <div class="app-top">
+              <div class="app-left" data-action="expand-item" data-item-id="${_esc(auto.entity_id)}">
+                ${_shapeIconBadgeHtml(enabled ? "clover4_40" : "squircle_40", _uiIconSvg("robot"), enabled ? "primary" : "neutral")}
+                <div class="app-meta">
+                  <div class="app-title"><span>${_esc(auto.name || auto.entity_id)}</span></div>
+                  <div class="app-sub">
+                    <span class="badge ${enabled ? "ok" : ""}">${enabled ? "Aktif" : "Nonaktif"}</span>
+                    <span>${_esc(_fmtShortDate(auto.last_triggered))}</span>
+                    ${auto.mode ? `<span>Mode: ${_esc(auto.mode)}</span>` : ""}
+                  </div>
+                </div>
+              </div>
+              <div class="app-actions">
+                <button class="mini-btn tonal" data-action="trigger-automation" data-entity="${_esc(auto.entity_id)}" title="Jalankan Otomasi Sekarang">
+                  ${_uiIconSvg("play")} Jalankan
+                </button>
+                ${_m3SwitchHtml(enabled, `data-action="toggle-automation" data-entity="${_esc(auto.entity_id)}" data-switch-entity="${_esc(swEntity)}" data-enabled="${enabled ? "1" : "0"}" aria-label="Toggle ${_esc(auto.name || auto.entity_id)}"`)}
+              </div>
+            </div>
+            ${expanded ? `
+              <div class="app-detail">
+                <div>Entity: <strong>${_esc(auto.entity_id)}</strong> • Terakhir Jalan: ${_esc(_fmtShortDate(auto.last_triggered))}</div>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }).join("");
+    });
+  }
+
+  _renderStorageTab(data) {
+    const stAttrs = (data.storageUsage && data.storageUsage.attributes) || {};
+    const volumes = Array.isArray(stAttrs.volumes) ? stAttrs.volumes : [];
+    const recorder = stAttrs.recorder || {};
+    const backups = stAttrs.backups || {};
+    const backupItems = Array.isArray(backups.items) ? backups.items : [];
+    const logs = stAttrs.logs || ((data.logIssues && data.logIssues.attributes) || {});
+    const recentErrors = Array.isArray(logs.recent_errors) ? logs.recent_errors : [];
+    const entAttrs = (data.entitiesTotal && data.entitiesTotal.attributes) || {};
+    const unavailList = Array.isArray(entAttrs.unavailable_list) ? entAttrs.unavailable_list : [];
+
+    const fp = `${JSON.stringify(volumes)}|${JSON.stringify(recorder)}|${JSON.stringify(backups)}|${JSON.stringify(logs)}|${JSON.stringify(unavailList)}`;
+    this._setSectionHtml("sec-storage", "storageTab", fp, () => {
+      const volHtml = volumes.length
+        ? `<div class="m3-seg-list">${volumes.map((v) => {
+            const pct = Math.max(0, Math.min(100, _num(v.used_pct, 0)));
+            const tone = pct > 90 ? "bad" : (pct > 75 ? "warn" : "primary");
+            return `
+              <div class="m3-seg-item">
+                <div class="bar-head">
+                  <span>${_esc(v.name || v.mount_point)} <span style="color:var(--md-sys-color-on-surface-variant);font-weight:600">(${_esc(v.mount_point)}${v.fs_type ? ` • ${_esc(v.fs_type)}` : ""})</span></span>
+                  <span>${_esc(_fmtGb(v.used_gb))} / ${_esc(_fmtGb(v.total_gb))} • <strong>${pct.toFixed(1)}%</strong></span>
+                </div>
+                ${_m3ProgressBarHtml(pct, tone, true)}
+              </div>
+            `;
+          }).join("")}</div>`
+        : `<div class="empty-msg">Data partisi volume lokal tidak tersedia pada mode ini.</div>`;
+
+      const dbMb = _num(recorder.db_size_mb, 0) || 0;
+      const walMb = _num(recorder.wal_size_mb, 0) || 0;
+
+      return `
+        <div class="group-section">
+          <div class="section-title"><span>Partisi Storage Home Assistant</span><span class="section-meta">${volumes.length} Volume</span></div>
+          ${volHtml}
+        </div>
+
+        <div class="group-section">
+          <div class="section-title">
+            <span>Recorder Database</span>
+            <button class="mini-btn tonal" data-action="purge-recorder">${_uiIconSvg("refresh")} Purge & Repack</button>
+          </div>
+          <div class="m3-seg-list">
+            <div class="m3-seg-item kv-seg">
+              <div class="kv-seg-left">
+                ${_shapeIconBadgeHtml("clover4_40", _uiIconSvg("db"), "primary")}
+                <div>
+                  <strong>${_esc(recorder.engine || "SQLite")} (${recorder.db_found ? "Terdeteksi" : "Eksternal / Tidak ditemukan"})</strong>
+                  <div class="kv-sub">Ukuran DB: ${dbMb.toFixed(2)} MB • WAL/SHM: ${walMb.toFixed(2)} MB</div>
+                </div>
+              </div>
+              <span class="badge ${dbMb > 4096 ? "warn" : "ok"}">${dbMb.toFixed(1)} MB</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="group-section">
+          <div class="section-title">
+            <span>Backup Home Assistant (${_num(backups.count, 0)})</span>
+            <button class="mini-btn tonal" data-action="create-backup">${_uiIconSvg("archive")} Buat Backup</button>
+          </div>
+          ${backupItems.length ? `<div class="m3-seg-list">${backupItems.slice(0, 5).map((b) => `
+            <div class="m3-seg-item kv-seg">
+              <div class="kv-seg-left">
+                ${_shapeIconBadgeHtml("squircle_40", _uiIconSvg("archive"), "primary")}
+                <div>
+                  <strong>${_esc(b.name || b.slug)}</strong>
+                  <div class="kv-sub">${_esc(_fmtShortDate(b.date))} • ${_esc(b.type || "full")}</div>
+                </div>
+              </div>
+              <span class="badge">${_num(b.size_mb, 0)?.toFixed(1) || "0.0"} MB</span>
+            </div>
+          `).join("")}</div>` : `<div class="empty-msg">Belum ada arsip backup yang terdeteksi.</div>`}
+        </div>
+
+        <div class="group-section">
+          <div class="section-title">
+            <span>Kesehatan Entitas & System Log</span>
+            <button class="mini-btn" data-action="clear-log">${_uiIconSvg("broom")} Bersihkan Log</button>
+          </div>
+          <div class="m3-seg-list">
+            <div class="m3-seg-item kv-seg">
+              <span>Entitas Unavailable / Unknown</span>
+              <span class="badge ${unavailList.length ? "warn" : "ok"}">${unavailList.length} Unavail • ${_num(entAttrs.unknown, 0)} Unknown</span>
+            </div>
+            <div class="m3-seg-item kv-seg">
+              <span>Log Error & Warning</span>
+              <span class="badge ${_num(logs.errors, 0) > 0 ? "bad" : (_num(logs.warnings, 0) > 0 ? "warn" : "ok")}">${_num(logs.errors, 0)} Error • ${_num(logs.warnings, 0)} Warning (${_num(logs.log_size_mb, 0)} MB)</span>
+            </div>
+            ${unavailList.length ? `
+              <div class="m3-seg-item">
+                <div class="kv-sub" style="margin-bottom:5px">Entitas Unavailable:</div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap">
+                  ${unavailList.slice(0, 8).map((eid) => `<span class="badge warn">${_esc(eid)}</span>`).join("")}
+                </div>
+              </div>
+            ` : ""}
+            ${recentErrors.length ? `
+              <div class="m3-seg-item" style="display:flex;flex-direction:column;gap:6px">
+                <div class="kv-sub">Cuplikan Error Terbaru (Tersensor Otomatis):</div>
+                ${recentErrors.slice(-3).map((line) => `<div class="log-snippet">${_esc(line)}</div>`).join("")}
+              </div>
+            ` : ""}
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  _renderSystemTab(data) {
+    const infoAttrs = (data.systemInfo && data.systemInfo.attributes) || {};
+    const entAttrs = (data.entitiesTotal && data.entitiesTotal.attributes) || {};
+    const updAttrs = (data.updatesPending && data.updatesPending.attributes) || {};
+    const updatesList = Array.isArray(updAttrs.updates) ? updAttrs.updates : [];
+    const autoHealOn = data.autoHealSwitch ? this._isSwitchOn(data.autoHealSwitch) : false;
+    const baseUrl = _safeUrl(infoAttrs.base_url);
+    const hasSup = Boolean(infoAttrs.supervisor_available);
+
+    const hostRows = [
+      ["Nama Instance", infoAttrs.location_name || "Home Assistant"],
+      ["Tipe Instalasi", infoAttrs.installation_type || "-"],
+      ["Versi Core", `${infoAttrs.core_version || "-"}${infoAttrs.latest_core_version && infoAttrs.latest_core_version !== infoAttrs.core_version ? ` → ${infoAttrs.latest_core_version}` : ""}`],
+    ];
+    if (infoAttrs.os_version) hostRows.push(["Versi HAOS", infoAttrs.os_version]);
+    if (infoAttrs.supervisor_version) hostRows.push(["Supervisor", infoAttrs.supervisor_version]);
+    if (infoAttrs.python_version) hostRows.push(["Python Runtime", infoAttrs.python_version]);
+    if (infoAttrs.arch) hostRows.push(["Arsitektur", infoAttrs.arch]);
+    if (infoAttrs.hostname) hostRows.push(["Hostname", infoAttrs.hostname]);
+    if (infoAttrs.kernel_version) hostRows.push(["Kernel Linux", infoAttrs.kernel_version]);
+    if (infoAttrs.timezone) hostRows.push(["Zona Waktu", infoAttrs.timezone]);
+    hostRows.push(["Perangkat / Area / Entitas", `${_num(entAttrs.devices_total, 0)} Perangkat • ${_num(entAttrs.areas_total, 0)} Area • ${_num(data.entitiesTotal && data.entitiesTotal.state, 0)} Entitas`]);
+
+    const powerAlert = this._restartCorePending
+      ? {
+          action: "restart-core",
+          title: "Konfirmasi Restart Home Assistant?",
+          desc: "Home Assistant Core akan dimuat ulang. Semua otomasi dan antarmuka dashboard akan terputus sebentar (~20-60 detik).",
+          confirmLabel: "Ya, Restart Sekarang",
+        }
+      : (this._rebootHostPending
+          ? {
+              action: "reboot-host",
+              title: "Konfirmasi Reboot Host OS?",
+              desc: "Seluruh sistem host Home Assistant OS beserta semua Add-on akan di-reboot ulang.",
+              confirmLabel: "Ya, Reboot Host Sekarang",
+            }
+          : null);
+
+    const fp = `${JSON.stringify(infoAttrs)}|${JSON.stringify(updatesList)}|${autoHealOn}|${this._spinning}|${this._restartCorePending}|${this._rebootHostPending}`;
+    this._setSectionHtml("sec-system", "systemTab", fp, () => `
+      <div class="group-section">
+        <div class="section-title">
+          <span>Informasi Runtime Home Assistant</span>
+          ${baseUrl ? `<a class="mini-btn tonal" href="${_esc(baseUrl)}" target="_blank" rel="noopener noreferrer">Buka Instance ${_uiIconSvg("open")}</a>` : ""}
+        </div>
+        <div class="m3-seg-list">
+          ${hostRows.map(([k, v]) => `
+            <div class="m3-seg-item kv-seg">
+              <span style="color:var(--md-sys-color-on-surface-variant)">${_esc(k)}</span>
+              <strong>${_esc(v)}</strong>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+
+      ${updatesList.length ? `
+        <div class="group-section">
+          <div class="section-title"><span>Pembaruan Tersedia</span><span class="section-meta">${updatesList.length} Update</span></div>
+          <div class="m3-seg-list">
+            ${updatesList.slice(0, 8).map((u) => `
+              <div class="m3-seg-item kv-seg">
+                <div>
+                  <strong>${_esc(u.title)}</strong>
+                  <div class="kv-sub">${_esc(u.installed || "-")} → ${_esc(u.latest || "-")}</div>
+                </div>
+                <span class="badge warn">Update</span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      ` : ""}
+
+      ${hasSup ? `
+        <div class="group-section">
+          <div class="section-title">
+            <span>Supervisor Health</span>
+            <span class="badge ${infoAttrs.healthy !== false && infoAttrs.supported !== false ? "ok" : "warn"}">${infoAttrs.healthy !== false ? "Healthy" : "Unhealthy"} • ${infoAttrs.supported !== false ? "Supported" : "Unsupported"}</span>
+          </div>
+        </div>
+      ` : ""}
+
+      <div class="group-section">
+        <div class="section-title"><span>Auto-Heal & Quick Reload</span></div>
+        <div class="m3-seg-list" style="margin-bottom:10px">
+          <div class="m3-seg-item kv-seg">
+            <div class="kv-seg-left">
+              ${_shapeIconBadgeHtml("squircle_40", _uiIconSvg("shield"), autoHealOn ? "primary" : "neutral")}
+              <div>
+                <strong>Auto-Heal Integrasi Gagal</strong>
+                <div class="kv-sub">Otomatis muat ulang integrasi berstatus retry/error (jeda 10 menit)</div>
+              </div>
+            </div>
+            ${data.autoHealSwitch ? _m3SwitchHtml(autoHealOn, `data-action="toggle-switch" data-entity="${_esc(data.autoHealSwitch.entity_id)}"`) : ""}
+          </div>
+        </div>
+        <div class="action-box">
+          <div class="action-groups">
+            <div class="pill-group">
+              <button class="pill-btn ${this._spinning ? "spinning" : ""}" data-action="refresh">
+                <span class="spin-ico">${_uiIconSvg("refresh")}</span> Segarkan Data
+              </button>
+              <button class="pill-btn tonal-alt" data-action="deep-probe">${_uiIconSvg("probe")} Deep Health Probe</button>
+              <button class="pill-btn tonal-alt" data-action="check-config">${_uiIconSvg("check")} Cek Config</button>
+            </div>
+            <div class="pill-group">
+              <button class="pill-btn tonal-alt" data-action="reload-domain" data-domain="automation">${_uiIconSvg("refresh")} Reload Otomasi</button>
+              <button class="pill-btn tonal-alt" data-action="reload-domain" data-domain="script">${_uiIconSvg("refresh")} Reload Script</button>
+            </div>
+            <div class="pill-group">
+              <button class="pill-btn danger-tonal ${this._restartCorePending ? "danger-confirm" : ""}" data-action="restart-core">
+                ${_uiIconSvg("restart")} Restart Home Assistant
+              </button>
+              ${hasSup ? `
+                <button class="pill-btn danger-tonal ${this._rebootHostPending ? "danger-confirm" : ""}" data-action="reboot-host">
+                  ${_uiIconSvg("power")} Reboot Host
+                </button>
+              ` : ""}
+            </div>
+          </div>
+          ${powerAlert ? `
+            <div class="m3-dialog-card">
+              <div class="m3-dialog-head">
+                ${_shapeIconBadgeHtml("cookie12_40", _uiIconSvg("warning"), "bad")}
+                <div class="m3-dialog-title">${_esc(powerAlert.title)}</div>
+              </div>
+              <div class="m3-dialog-desc">${_esc(powerAlert.desc)}</div>
+              <div class="m3-dialog-actions">
+                <button class="dlg-btn cancel" data-action="cancel-power">${_uiIconSvg("close")} Batal</button>
+                <button class="dlg-btn confirm" data-action="${powerAlert.action}">${_esc(powerAlert.confirmLabel)}</button>
+              </div>
+            </div>
+          ` : ""}
+        </div>
+      </div>
+    `);
+  }
+
+  _callService(domain, service, data) {
+    if (this._hass && typeof this._hass.callService === "function") {
+      this._hass.callService(domain, service, data);
+    }
+  }
+
+  _handleClick(ev) {
+    const target = ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
+    if (!target) return;
+    const action = target.dataset.action;
+    const data = this._discovered || PREVIEW_STATES;
+    const eid = this._entryId();
+    const basePayload = eid && eid !== "preview" ? { entry_id: eid } : {};
+
+    if (action === "tab" && target.dataset.tab) {
+      this._activeTab = target.dataset.tab;
+      this._renderTabBar();
+      this._applyLayoutVisibility();
+      return;
+    }
+
+    if (action === "jump-tab" && target.dataset.tab) {
+      this._activeTab = target.dataset.tab;
+      this._renderTabBar();
+      this._applyLayoutVisibility();
+      return;
+    }
+
+    if (action === "jump-autos") {
+      this._autoFilter = target.dataset.filter || "all";
+      this._activeTab = "automations";
+      this._renderTabBar();
+      this._renderAutomationsSection(data);
+      this._applyLayoutVisibility();
+      return;
+    }
+
+    if (action === "filter-autos") {
+      this._autoFilter = target.dataset.filter || "all";
+      this._renderAutomationsSection(data);
+      return;
+    }
+
+    if (action === "expand-item" && target.dataset.itemId) {
+      const id = target.dataset.itemId;
+      this._expandedItemId = this._expandedItemId === id ? null : id;
+      this._renderAutomationsList(data);
+      return;
+    }
+
+    if (action === "inspect-bay" && target.dataset.bayId) {
+      const id = target.dataset.bayId;
+      this._selectedBayId = this._selectedBayId === id ? null : id;
+      this._renderBays(data);
+      return;
+    }
+
+    if (action === "cancel-power") {
+      this._restartCorePending = false;
+      this._rebootHostPending = false;
+      clearTimeout(this._restartCoreTimer);
+      clearTimeout(this._rebootHostTimer);
+      this._renderSystemTab(data);
+      return;
+    }
+
+    if (action === "refresh") {
+      this._spinning = true;
+      this._renderSystemTab(data);
+      setTimeout(() => {
+        this._spinning = false;
+        this._renderSystemTab(this._discovered || data);
+      }, 900);
+      if (data.refreshButton) {
+        this._callService("button", "press", { entity_id: data.refreshButton.entity_id });
+      }
+      this._showToast("Menyegarkan data Home Assistant...");
+      return;
+    }
+
+    if (action === "restart-core") {
+      if (!this._restartCorePending) {
+        this._rebootHostPending = false;
+        clearTimeout(this._rebootHostTimer);
+        this._restartCorePending = true;
+        this._renderSystemTab(data);
+        clearTimeout(this._restartCoreTimer);
+        this._restartCoreTimer = setTimeout(() => {
+          this._restartCorePending = false;
+          this._renderSystemTab(this._discovered || data);
+        }, 6000);
+        return;
+      }
+      this._restartCorePending = false;
+      clearTimeout(this._restartCoreTimer);
+      this._renderSystemTab(data);
+      if (data.restartCoreButton) {
+        this._callService("button", "press", { entity_id: data.restartCoreButton.entity_id });
+      } else {
+        this._callService(DOMAIN, "restart_core", basePayload);
+      }
+      this._showToast("Perintah restart Home Assistant Core dikirim");
+      return;
+    }
+
+    if (action === "reboot-host") {
+      if (!this._rebootHostPending) {
+        this._restartCorePending = false;
+        clearTimeout(this._restartCoreTimer);
+        this._rebootHostPending = true;
+        this._renderSystemTab(data);
+        clearTimeout(this._rebootHostTimer);
+        this._rebootHostTimer = setTimeout(() => {
+          this._rebootHostPending = false;
+          this._renderSystemTab(this._discovered || data);
+        }, 6000);
+        return;
+      }
+      this._rebootHostPending = false;
+      clearTimeout(this._rebootHostTimer);
+      this._renderSystemTab(data);
+      if (data.rebootHostButton) {
+        this._callService("button", "press", { entity_id: data.rebootHostButton.entity_id });
+      } else {
+        this._callService(DOMAIN, "reboot_host", basePayload);
+      }
+      this._showToast("Perintah reboot host dikirim ke Supervisor");
+      return;
+    }
+
+    if (action === "toggle-switch" && target.dataset.entity) {
+      const entityId = target.dataset.entity;
+      const curState = this._hass && this._hass.states && this._hass.states[entityId];
+      const nextTarget = curState && curState.state === "on" ? "off" : "on";
+      this._optimistic.set(entityId, { target: nextTarget, ts: Date.now() });
+      this._renderSystemTab(data);
+      this._callService("switch", "toggle", { entity_id: entityId });
+      return;
+    }
+
+    if (action === "toggle-automation" && target.dataset.entity) {
+      const autoEntity = target.dataset.entity;
+      const swEntity = target.dataset.switchEntity || "";
+      const wasEnabled = target.dataset.enabled === "1";
+      const nextTarget = wasEnabled ? "off" : "on";
+      this._optimistic.set(swEntity || autoEntity, { target: nextTarget, ts: Date.now() });
+      this._renderAutomationsList(data);
+      if (swEntity) {
+        this._callService("switch", "toggle", { entity_id: swEntity });
+      } else {
+        this._callService(DOMAIN, "toggle_automation", { ...basePayload, entity_id: autoEntity, enable: !wasEnabled });
+      }
+      this._showToast(`${wasEnabled ? "Menonaktifkan" : "Mengaktifkan"} ${autoEntity}...`);
+      return;
+    }
+
+    if (action === "trigger-automation" && target.dataset.entity) {
+      const autoEntity = target.dataset.entity;
+      this._callService(DOMAIN, "trigger_automation", { ...basePayload, entity_id: autoEntity });
+      this._showToast(`Menjalankan ${autoEntity}...`);
+      return;
+    }
+
+    if (action === "reload-integration" && target.dataset.entryId) {
+      this._callService(DOMAIN, "reload_integration", { ...basePayload, target_entry_id: target.dataset.entryId });
+      this._showToast("Memuat ulang integrasi...");
+      return;
+    }
+
+    if (action === "toggle-addon" && target.dataset.slug) {
+      const slug = target.dataset.slug;
+      const swEntity = target.dataset.entity || "";
+      const wasRunning = target.dataset.running === "1";
+      const nextTarget = wasRunning ? "off" : "on";
+      this._optimistic.set(swEntity || `addon:${slug}`, { target: nextTarget, ts: Date.now() });
+      this._renderAutomationsList(data);
+      if (swEntity) {
+        this._callService("switch", "toggle", { entity_id: swEntity });
+      } else {
+        this._callService(DOMAIN, "addon_action", { ...basePayload, slug, action: wasRunning ? "stop" : "start" });
+      }
+      this._showToast(`${wasRunning ? "Menghentikan" : "Menyalakan"} add-on ${slug}...`);
+      return;
+    }
+
+    if (action === "addon-action" && target.dataset.slug && target.dataset.addonCmd) {
+      this._callService(DOMAIN, "addon_action", { ...basePayload, slug: target.dataset.slug, action: target.dataset.addonCmd });
+      this._showToast(`Mengirim perintah ${target.dataset.addonCmd} ke ${target.dataset.slug}...`);
+      return;
+    }
+
+    if (action === "purge-recorder") {
+      this._callService(DOMAIN, "purge_recorder", { ...basePayload, repack: true });
+      this._showToast("Purge & repack Recorder DB dijalankan...");
+      return;
+    }
+
+    if (action === "create-backup") {
+      this._callService(DOMAIN, "create_backup", basePayload);
+      this._showToast("Membuat backup Home Assistant...");
+      return;
+    }
+
+    if (action === "clear-log") {
+      this._callService(DOMAIN, "clear_error_log", basePayload);
+      this._showToast("Membersihkan system log...");
+      return;
+    }
+
+    if (action === "check-config") {
+      this._callService(DOMAIN, "check_config", basePayload);
+      this._showToast("Memeriksa validitas konfigurasi YAML...");
+      return;
+    }
+
+    if (action === "reload-domain" && target.dataset.domain) {
+      this._callService(DOMAIN, "reload_domain", { ...basePayload, domain: target.dataset.domain });
+      this._showToast(`Memuat ulang domain ${target.dataset.domain}...`);
+      return;
+    }
+
+    if (action === "deep-probe") {
+      this._callService(DOMAIN, "deep_probe", basePayload);
+      this._showToast("Deep Health Probe dikirim — cek menu Notifications HA");
+    }
+  }
+}
+
+function _cleanDeviceLabel(rawName, fallbackModel = "Home Assistant") {
+  const raw = String(rawName || "").trim();
+  if (!raw) return fallbackModel;
+  const hostMatch = raw.match(/(\s*\([^)]+\))\s*$/);
+  const hostSuffix = hostMatch ? hostMatch[1].trimStart() : "";
+  const base = hostMatch ? raw.slice(0, hostMatch.index).trim() : raw;
+  const low = base.toLowerCase();
+  const dirty = (
+    !base
+    || /[\r\n]/.test(base)
+    || low.includes("cat:")
+    || low.includes("no such file")
+    || low.includes("/proc/")
+    || low.includes("/sys/")
+    || low.includes("permission denied")
+    || low.includes("command not found")
+  );
+  if (dirty) {
+    const fb = String(fallbackModel || "Home Assistant").trim() || "Home Assistant";
+    return hostSuffix ? `${fb} ${hostSuffix}` : fb;
+  }
+  return raw;
+}
+
+class HomeAssistantSelfCardEditor extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = { ...DEFAULT_CONFIG };
+    this._hass = null;
+    this._built = false;
+    this._devicesFp = null;
+    this._titleTimer = null;
+  }
+
+  disconnectedCallback() {
+    if (this._titleTimer) {
+      clearTimeout(this._titleTimer);
+      this._titleTimer = null;
+    }
+  }
+
+  setConfig(config) {
+    this._config = { ...DEFAULT_CONFIG, ...(config || {}) };
+    this._ensureShell();
+    this._sync();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._ensureShell();
+    this._sync();
+  }
+
+  _emit(updated) {
+    this._config = updated;
+    this.dispatchEvent(new CustomEvent("config-changed", {
+      detail: { config: updated },
+      bubbles: true,
+      composed: true,
+    }));
+  }
+
+  _devices() {
+    const list = [];
+    if (this._hass && this._hass.devices) {
+      for (const dev of Object.values(this._hass.devices)) {
+        const ids = dev.identifiers || [];
+        if (ids.some((pair) => Array.isArray(pair) && pair[0] === DOMAIN) && !dev.via_device_id) {
+          const cleanModel = _cleanDeviceLabel(dev.model || "", "Home Assistant").replace(/\s*\([^)]+\)\s*$/, "") || "Home Assistant";
+          list.push({
+            id: dev.id,
+            name: _cleanDeviceLabel(dev.name || dev.model || dev.id, cleanModel),
+          });
+        }
+      }
+    }
+    return list;
+  }
+
+  _ensureShell() {
+    if (this._built) return;
+    this._built = true;
+    const toggleDefs = [
+      ["animations", "Animasi Spring M3"],
+      ["show_resources", "Gauge CPU, RAM & Storage"],
+      ["show_network", "Traffic Jaringan & Event Bus"],
+      ["show_storage", "Slot Sistem & Status Subsistem"],
+      ["show_automations", "Daftar & Kontrol Otomasi"],
+      ["compact", "Mode Ringkas (Compact)"],
+    ];
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        :host {
+          display: block;
+          --md-ed-primary: var(--primary-color, #038fc7);
+          --md-ed-primary-filled: var(--md-ed-primary);
+          --md-ed-surface: var(--ha-card-background, var(--card-background-color, #ffffff));
+          --md-ed-text: var(--primary-text-color, #1d1b20);
+          --md-ed-muted: var(--secondary-text-color, #49454f);
+          --md-ed-container: color-mix(in srgb, var(--md-ed-surface) 92%, var(--md-ed-text) 8%);
+          --md-ed-container-high: color-mix(in srgb, var(--md-ed-surface) 86%, var(--md-ed-text) 14%);
+          --md-ed-outline: color-mix(in srgb, var(--md-ed-text) 38%, transparent);
+        }
+        .ed {
+          display: flex; flex-direction: column; gap: 12px; padding: 4px 0;
+          font-family: "Roboto Flex", "Google Sans", Roboto, "Liberation Sans", Arial, system-ui, sans-serif;
+          color: var(--md-ed-text);
+        }
+        .ed-field {
+          background: var(--md-ed-container);
+          border-radius: 14px 14px 4px 4px;
+          padding: 8px 12px 6px 12px;
+          border-bottom: 1.5px solid var(--md-ed-outline);
+          transition: border-color 150ms ease, background-color 150ms ease;
+          min-width: 0;
+        }
+        .ed-field:focus-within {
+          background: var(--md-ed-container-high);
+          border-bottom: 2px solid var(--md-ed-primary);
+        }
+        .ed-field label {
+          display: block; font-size: 11px; font-weight: 700; color: var(--md-ed-muted);
+          margin-bottom: 3px; letter-spacing: 0.01em;
+        }
+        .ed-field label.ed-lbl-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        .ed-swatch-dot {
+          width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; display: inline-block;
+          background: var(--md-ed-primary);
+          border: 1px solid color-mix(in srgb, var(--md-ed-text) 25%, transparent);
+        }
+        .ed-field:focus-within label { color: var(--md-ed-primary); }
+        .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        input[type="text"], input[type="number"], select {
+          width: 100%; min-width: 0; box-sizing: border-box; border: none; background: transparent;
+          color: var(--md-ed-text); font-size: 13px; font-weight: 600; font-family: inherit;
+          outline: none; padding: 2px 0;
+        }
+        .ed-sec-lbl {
+          font-size: 12px; font-weight: 800; color: var(--md-ed-text); margin-top: 2px;
+        }
+        .checks { display: flex; flex-direction: column; gap: 3px; }
+        .chk {
+          display: flex; align-items: center; justify-content: space-between; gap: 10px;
+          font-size: 12.5px; font-weight: 600; cursor: pointer;
+          padding: 10px 14px; border-radius: 6px;
+          background: var(--md-ed-container); color: var(--md-ed-text);
+        }
+        .chk:first-child { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+        .chk:last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+        .chk input[type="checkbox"] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+        .ed-sw-track {
+          position: relative; width: 46px; height: 28px; border-radius: 9999px; flex-shrink: 0;
+          background: var(--md-ed-container-high); border: 2px solid var(--md-ed-outline);
+          box-sizing: border-box; display: inline-flex; align-items: center;
+          transition: background-color 180ms ease, border-color 180ms ease;
+        }
+        .ed-sw-thumb {
+          width: 14px; height: 14px; border-radius: 50%; background: var(--md-ed-outline);
+          color: #ffffff; display: inline-flex; align-items: center; justify-content: center;
+          transform: translateX(5px);
+          transition: transform 320ms cubic-bezier(0.42, 1.67, 0.21, 0.90), width 250ms ease, height 250ms ease;
+        }
+        .chk.is-checked .ed-sw-track { background: var(--md-ed-primary-filled); border-color: var(--md-ed-primary-filled); }
+        .chk.is-checked .ed-sw-thumb {
+          width: 20px; height: 20px; background: #ffffff;
+          color: var(--md-ed-primary);
+          transform: translateX(20px);
+        }
+      </style>
+      <div class="ed">
+        <div class="ed-field">
+          <label for="ed-title">Judul Card (Opsional)</label>
+          <input id="ed-title" type="text" placeholder="Otomatis dari nama instance HA" />
+        </div>
+        <div class="ed-field">
+          <label for="ed-dev">Instance Home Assistant</label>
+          <select id="ed-dev">
+            <option value="">Otomatis (Instance Pertama)</option>
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="ed-field">
+            <label for="ed-layout">Mode Tampilan</label>
+            <select id="ed-layout">
+              <option value="tabbed">Tabbed</option>
+              <option value="stacked">Stacked</option>
+            </select>
+          </div>
+          <div class="ed-field">
+            <label for="ed-tab">Tab Awal</label>
+            <select id="ed-tab">
+              <option value="overview">Ringkasan</option>
+              <option value="automations">Otomasi</option>
+              <option value="storage">Storage & DB</option>
+              <option value="system">Sistem</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="ed-field">
+            <label for="ed-color-theme" class="ed-lbl-row">
+              <span>Tema Warna</span>
+              <span class="ed-swatch-dot" id="ed-swatch-dot"></span>
+            </label>
+            <select id="ed-color-theme">
+              ${Object.entries(COLOR_THEMES).map(([k, v]) => `<option value="${_esc(k)}">${_esc(v.label)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="ed-field">
+            <label for="ed-theme-mode">Mode Tema</label>
+            <select id="ed-theme-mode">
+              <option value="auto">Otomatis</option>
+              <option value="dark">Gelap</option>
+              <option value="light">Terang</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="ed-field">
+            <label for="ed-net-style">Gaya Jaringan</label>
+            <select id="ed-net-style">
+              ${Object.entries(NETWORK_STYLES).map(([k, lbl]) => `<option value="${_esc(k)}">${_esc(lbl)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="ed-field">
+            <label for="ed-net-speed">Animasi Trafik</label>
+            <select id="ed-net-speed">
+              ${Object.entries(NETWORK_SPEED_MODES).map(([k, lbl]) => `<option value="${_esc(k)}">${_esc(lbl)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <div class="ed-field">
+          <label for="ed-max">Maksimal Item Ditampilkan</label>
+          <input id="ed-max" type="number" min="1" max="80" />
+        </div>
+        <div class="ed-sec-lbl">Opsi Tampilan & Animasi M3</div>
+        <div class="checks">
+          ${toggleDefs.map(([k, lbl]) => `
+            <label class="chk" id="chk-row-${k}">
+              <span>${lbl}</span>
+              <input id="chk-inp-${k}" type="checkbox" data-key="${k}" />
+              <span class="ed-sw-track">
+                <span class="ed-sw-thumb" id="chk-thumb-${k}"></span>
+              </span>
+            </label>
+          `).join("")}
+        </div>
+      </div>
+    `;
+
+    const root = this.shadowRoot;
+    const titleEl = root.getElementById("ed-title");
+    titleEl.addEventListener("input", () => {
+      if (this._titleTimer) clearTimeout(this._titleTimer);
+      this._titleTimer = setTimeout(() => {
+        this._titleTimer = null;
+        if ((this._config.title || "") !== titleEl.value) {
+          this._emit({ ...this._config, title: titleEl.value });
+        }
+      }, 200);
+    });
+    titleEl.addEventListener("change", (e) => {
+      if (this._titleTimer) {
+        clearTimeout(this._titleTimer);
+        this._titleTimer = null;
+      }
+      if ((this._config.title || "") !== e.target.value) {
+        this._emit({ ...this._config, title: e.target.value });
+      }
+    });
+    root.getElementById("ed-dev").addEventListener("change", (e) => {
+      this._emit({ ...this._config, device_id: e.target.value });
+    });
+    root.getElementById("ed-layout").addEventListener("change", (e) => {
+      this._emit({ ...this._config, layout: e.target.value });
+    });
+    root.getElementById("ed-tab").addEventListener("change", (e) => {
+      this._emit({ ...this._config, default_tab: e.target.value });
+    });
+    root.getElementById("ed-color-theme").addEventListener("change", (e) => {
+      this._emit({ ...this._config, color_theme: e.target.value });
+      this._sync();
+    });
+    root.getElementById("ed-theme-mode").addEventListener("change", (e) => {
+      this._emit({ ...this._config, theme_mode: e.target.value });
+      this._sync();
+    });
+    root.getElementById("ed-net-style").addEventListener("change", (e) => {
+      this._emit({ ...this._config, network_style: e.target.value });
+      this._sync();
+    });
+    root.getElementById("ed-net-speed").addEventListener("change", (e) => {
+      this._emit({ ...this._config, network_speed_mode: e.target.value });
+      this._sync();
+    });
+    root.getElementById("ed-max").addEventListener("change", (e) => {
+      this._emit({ ...this._config, max_items: Math.max(1, Number(e.target.value || 12)) });
+    });
+    root.querySelectorAll("input[type='checkbox']").forEach((el) => {
+      el.addEventListener("change", (e) => {
+        const key = e.target.dataset.key;
+        this._emit({ ...this._config, [key]: Boolean(e.target.checked) });
+        this._sync();
+      });
+    });
+  }
+
+  _sync() {
+    const root = this.shadowRoot;
+    if (!root || !this._built) return;
+    const c = this._config || DEFAULT_CONFIG;
+    const active = root.activeElement || null;
+
+    const titleEl = root.getElementById("ed-title");
+    if (titleEl && active !== titleEl) {
+      const nextTitle = c.title || "";
+      if (titleEl.value !== nextTitle) titleEl.value = nextTitle;
+    }
+
+    const devEl = root.getElementById("ed-dev");
+    if (devEl) {
+      const devs = this._devices();
+      const devsFp = JSON.stringify(devs);
+      if (devsFp !== this._devicesFp && active !== devEl) {
+        this._devicesFp = devsFp;
+        devEl.innerHTML = `<option value="">Otomatis (Instance Pertama)</option>${
+          devs.map((d) => `<option value="${_esc(d.id)}" ${c.device_id === d.id ? "selected" : ""}>${_esc(d.name)}</option>`).join("")
+        }`;
+      }
+      const nextDev = c.device_id || "";
+      if (active !== devEl && devEl.value !== nextDev) devEl.value = nextDev;
+    }
+
+    const layoutEl = root.getElementById("ed-layout");
+    if (layoutEl && active !== layoutEl) {
+      const nextLayout = c.layout === "stacked" ? "stacked" : "tabbed";
+      if (layoutEl.value !== nextLayout) layoutEl.value = nextLayout;
+    }
+
+    const tabEl = root.getElementById("ed-tab");
+    if (tabEl && active !== tabEl) {
+      const nextTab = ["overview", "automations", "storage", "system"].includes(c.default_tab) ? c.default_tab : "overview";
+      if (tabEl.value !== nextTab) tabEl.value = nextTab;
+    }
+
+    const colorEl = root.getElementById("ed-color-theme");
+    const nextColor = COLOR_THEMES[c.color_theme] ? c.color_theme : "auto";
+    if (colorEl && active !== colorEl && colorEl.value !== nextColor) {
+      colorEl.value = nextColor;
+    }
+    const swatchEl = root.getElementById("ed-swatch-dot");
+    if (swatchEl && swatchEl.style) {
+      swatchEl.style.background = (COLOR_THEMES[nextColor] && COLOR_THEMES[nextColor].swatch) || "var(--md-ed-primary)";
+    }
+
+    const modeEl = root.getElementById("ed-theme-mode");
+    if (modeEl && active !== modeEl) {
+      const nextMode = ["auto", "dark", "light"].includes(c.theme_mode) ? c.theme_mode : "auto";
+      if (modeEl.value !== nextMode) modeEl.value = nextMode;
+    }
+
+    const netStyleEl = root.getElementById("ed-net-style");
+    if (netStyleEl && active !== netStyleEl) {
+      const nextNetStyle = NETWORK_STYLES[c.network_style] ? c.network_style : "fiber";
+      if (netStyleEl.value !== nextNetStyle) netStyleEl.value = nextNetStyle;
+    }
+
+    const netSpeedEl = root.getElementById("ed-net-speed");
+    if (netSpeedEl && active !== netSpeedEl) {
+      const nextNetSpeed = NETWORK_SPEED_MODES[c.network_speed_mode] ? c.network_speed_mode : "realtime";
+      if (netSpeedEl.value !== nextNetSpeed) netSpeedEl.value = nextNetSpeed;
+    }
+
+    const maxEl = root.getElementById("ed-max");
+    if (maxEl && active !== maxEl) {
+      const nextMax = String(Math.max(1, Number(c.max_items || c.max_apps || 12)));
+      if (maxEl.value !== nextMax) maxEl.value = nextMax;
+    }
+
+    const checkSvg = '<svg width="12" height="12" viewBox="0 0 24 24"><path d="M9.55 17.65 4.9 13l1.4-1.4 3.25 3.25 7.45-7.45 1.4 1.4-8.85 8.85Z" fill="currentColor"/></svg>';
+    for (const k of ["animations", "show_resources", "show_network", "show_storage", "show_automations", "compact"]) {
+      const checked = k === "compact" ? Boolean(c[k]) : (c[k] !== false);
+      const inp = root.getElementById(`chk-inp-${k}`);
+      if (inp) inp.checked = checked;
+      const row = root.getElementById(`chk-row-${k}`);
+      if (row) row.classList.toggle("is-checked", checked);
+      const thumb = root.getElementById(`chk-thumb-${k}`);
+      if (thumb && thumb.innerHTML !== (checked ? checkSvg : "")) {
+        thumb.innerHTML = checked ? checkSvg : "";
+      }
+    }
+  }
+}
+
+if (typeof customElements !== "undefined") {
+  if (!customElements.get(CARD_TAG)) {
+    customElements.define(CARD_TAG, HomeAssistantSelfCard);
+  }
+  if (!customElements.get(EDITOR_TAG)) {
+    customElements.define(EDITOR_TAG, HomeAssistantSelfCardEditor);
+  }
+}
+
+if (typeof window !== "undefined") {
+  window.customCards = window.customCards || [];
+  if (!window.customCards.some((c) => c.type === CARD_TAG)) {
+    window.customCards.push({
+      type: CARD_TAG,
+      name: "Home Assistant Command Center Card",
+      description: "Dashboard pemantauan & kontrol Home Assistant (Material Design 3 Expressive): CPU/RAM/Storage, Traffic Realtime, Otomasi, Integrasi, Recorder DB & Backup.",
+      preview: true,
+    });
+  }
+  console.info(
+    `%c HA-SELF-CARD %c v${CARD_VERSION} M3 Expressive `,
+    "color:#fff;background:#038fc7;font-weight:700;border-radius:6px 0 0 6px;padding:2px 4px",
+    "color:#063954;background:#d3f1fd;font-weight:700;border-radius:0 6px 6px 0;padding:2px 6px"
+  );
+}
+})();

@@ -1,0 +1,384 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+class FakeElement {
+  constructor(tagName = "div") {
+    this.tagName = tagName.toUpperCase();
+    this.id = "";
+    this.className = "";
+    this.value = "";
+    this.checked = false;
+    this.dataset = {};
+    this.style = {
+      setProperty: (k, v) => {
+        this.style[k] = v;
+      },
+    };
+    this.children = [];
+    this.parentElement = null;
+    this._listeners = {};
+    this._innerHTML = "";
+    this.classList = {
+      _set: new Set(),
+      add: (...c) => c.forEach((x) => this.classList._set.add(x)),
+      remove: (...c) => c.forEach((x) => this.classList._set.delete(x)),
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (this.classList._set.has(c)) this.classList._set.delete(c);
+          else this.classList._set.add(c);
+        } else if (force) {
+          this.classList._set.add(c);
+        } else {
+          this.classList._set.delete(c);
+        }
+      },
+      contains: (c) => this.classList._set.has(c),
+    };
+  }
+  attachShadow() {
+    this.shadowRoot = new FakeShadowRoot(this);
+    return this.shadowRoot;
+  }
+  addEventListener(type, fn) {
+    (this._listeners[type] ||= []).push(fn);
+  }
+  dispatchEvent(ev) {
+    for (const fn of this._listeners[ev.type] || []) fn(ev);
+    return true;
+  }
+  set innerHTML(html) {
+    this._innerHTML = String(html);
+  }
+  get innerHTML() {
+    return this._innerHTML;
+  }
+  querySelectorAll() {
+    return [];
+  }
+  closest() {
+    return null;
+  }
+}
+
+class FakeShadowRoot extends FakeElement {
+  constructor(host) {
+    super("shadow-root");
+    this.host = host;
+    this._byId = new Map();
+  }
+  set innerHTML(html) {
+    this._innerHTML = String(html);
+    this._byId.clear();
+    const idRe = /id="([^"]+)"/g;
+    let m;
+    while ((m = idRe.exec(this._innerHTML)) !== null) {
+      if (!this._byId.has(m[1])) {
+        const child = new FakeElement("div");
+        child.id = m[1];
+        this._byId.set(m[1], child);
+      }
+    }
+  }
+  get innerHTML() {
+    return this._innerHTML;
+  }
+  getElementById(id) {
+    return this._byId.get(id) || null;
+  }
+  querySelectorAll(selector) {
+    if (selector === "input[type='checkbox']") {
+      return [...this._innerHTML.matchAll(/data-key="([^"]+)"/g)].map((m) => {
+        const el = new FakeElement("input");
+        el.dataset.key = m[1];
+        return el;
+      });
+    }
+    return [];
+  }
+}
+
+const registry = new Map();
+globalThis.HTMLElement = FakeElement;
+globalThis.CustomEvent = class CustomEvent {
+  constructor(type, init = {}) {
+    this.type = type;
+    this.detail = init.detail;
+  }
+};
+globalThis.customElements = {
+  define(tag, cls) {
+    registry.set(tag, cls);
+  },
+  get(tag) {
+    return registry.get(tag);
+  },
+};
+globalThis.document = {
+  createElement(tag) {
+    const Cls = registry.get(tag);
+    return Cls ? new Cls() : new FakeElement(tag);
+  },
+};
+globalThis.window = { customCards: [] };
+
+// 1. Coexistence test: load ZimaOS card AND Home Assistant card in the same global window!
+const zimaPath = path.resolve("../ha-zimaos/custom_components/zimaos/frontend/zimaos-card.js");
+await import(pathToFileURL(zimaPath).href);
+const cardPath = path.resolve("custom_components/ha_self/frontend/homeassistant-card.js");
+await import(pathToFileURL(cardPath).href);
+
+const HASelfCard = registry.get("homeassistant-card");
+const HASelfCardEditor = registry.get("homeassistant-card-editor");
+
+assert.ok(HASelfCard);
+assert.ok(HASelfCardEditor);
+assert.equal(globalThis.window.customCards.length, 2);
+assert.ok(globalThis.window.customCards.some((c) => c.type === "zimaos-card"));
+assert.ok(globalThis.window.customCards.some((c) => c.type === "homeassistant-card"));
+
+// 2. Stub config & Visual Editor
+const stubCfg = HASelfCard.getStubConfig({
+  devices: {
+    dev1: { id: "dev1", identifiers: [["ha_self", "entry1"]], name: "Rumah Pintar (Local)" },
+  },
+});
+assert.equal(stubCfg.device_id, "dev1");
+assert.equal(stubCfg.layout, "tabbed");
+assert.equal(stubCfg.color_theme, "auto");
+assert.equal(stubCfg.theme_mode, "auto");
+assert.equal(stubCfg.network_style, "fiber");
+assert.equal(stubCfg.network_speed_mode, "realtime");
+
+const editor = HASelfCard.getConfigElement();
+assert.ok(editor instanceof HASelfCardEditor);
+editor.setConfig(stubCfg);
+assert.ok(editor.shadowRoot.innerHTML.includes("Mode Tampilan"));
+assert.ok(editor.shadowRoot.getElementById("ed-color-theme"));
+assert.ok(editor.shadowRoot.getElementById("ed-theme-mode"));
+assert.ok(editor.shadowRoot.getElementById("ed-net-style"));
+assert.ok(editor.shadowRoot.getElementById("ed-net-speed"));
+
+const editorChanges = [];
+editor.addEventListener("config-changed", (ev) => editorChanges.push(ev.detail.config));
+const colorSel = editor.shadowRoot.getElementById("ed-color-theme");
+colorSel.value = "ha_blue";
+colorSel.dispatchEvent({ type: "change", target: colorSel });
+assert.equal(editorChanges.pop().color_theme, "ha_blue");
+assert.equal(editor.shadowRoot.getElementById("ed-swatch-dot").style.background, "#038fc7");
+
+// Focus stability during repeated hass updates
+const titleInput = editor.shadowRoot.getElementById("ed-title");
+titleInput.value = "Server Rumah";
+editor.shadowRoot.activeElement = titleInput;
+editor.hass = {
+  devices: {
+    devDirty: {
+      id: "devDirty",
+      identifiers: [["ha_self", "legacy"]],
+      name: "cat: /proc/device-tree: No such file or directory",
+      model: "Home Assistant",
+    },
+  },
+};
+assert.strictEqual(editor.shadowRoot.getElementById("ed-title"), titleInput);
+assert.equal(titleInput.value, "Server Rumah");
+assert.ok(!editor.shadowRoot.getElementById("ed-dev").innerHTML.includes("/proc/device-tree"));
+editor.disconnectedCallback();
+
+// 3. Full card rendering, 4 tabs, XSS, bay inspector, controls, and confirmation sheet
+const card = new HASelfCard();
+card.setConfig({ type: "custom:homeassistant-card" });
+
+const serviceCalls = [];
+const mockHass = {
+  themes: { darkMode: true },
+  devices: {
+    dev1: { id: "dev1", identifiers: [["ha_self", "entry1"]], name: "Rumah Pintar (Local)", model: "Home Assistant OS" },
+  },
+  entities: {
+    "sensor.ha_info": { entity_id: "sensor.ha_info", platform: "ha_self", device_id: "dev1" },
+    "binary_sensor.ha_online": { entity_id: "binary_sensor.ha_online", platform: "ha_self", device_id: "dev1" },
+    "binary_sensor.ha_safe": { entity_id: "binary_sensor.ha_safe", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_cpu": { entity_id: "sensor.ha_cpu", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_mem": { entity_id: "sensor.ha_mem", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_storage": { entity_id: "sensor.ha_storage", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_db": { entity_id: "sensor.ha_db", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_down": { entity_id: "sensor.ha_down", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_up": { entity_id: "sensor.ha_up", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_evt": { entity_id: "sensor.ha_evt", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_ent": { entity_id: "sensor.ha_ent", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_autos": { entity_id: "sensor.ha_autos", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_ints": { entity_id: "sensor.ha_ints", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_upds": { entity_id: "sensor.ha_upds", platform: "ha_self", device_id: "dev1" },
+    "switch.ha_auto_heal": { entity_id: "switch.ha_auto_heal", platform: "ha_self", device_id: "dev1" },
+    "switch.ha_addon_mqtt": { entity_id: "switch.ha_addon_mqtt", platform: "ha_self", device_id: "dev1" },
+    "button.ha_refresh": { entity_id: "button.ha_refresh", platform: "ha_self", device_id: "dev1" },
+    "button.ha_restart": { entity_id: "button.ha_restart", platform: "ha_self", device_id: "dev1" },
+    "button.ha_reboot": { entity_id: "button.ha_reboot", platform: "ha_self", device_id: "dev1" },
+  },
+  states: {
+    "sensor.ha_info": {
+      entity_id: "sensor.ha_info",
+      state: "Home Assistant OS",
+      attributes: {
+        entity_role: "system_info",
+        entry_id: "entry1",
+        mode: "local",
+        location_name: "Rumah Pintar",
+        hostname: "homeassistant",
+        installation_type: "Home Assistant OS",
+        arch: "x86_64",
+        core_version: "2026.12.1",
+        os_version: "14.2",
+        supervisor_version: "2026.11.0",
+        python_version: "3.13.2",
+        supervisor_available: true,
+        healthy: true,
+        supported: true,
+        update_available: true,
+        addons_available: true,
+        addons: [{ slug: "core_mosquitto", name: "Mosquitto", version: "6.4.1", running: true, update_available: false }],
+      },
+    },
+    "binary_sensor.ha_online": { entity_id: "binary_sensor.ha_online", state: "on", attributes: { entity_role: "system_online" } },
+    "binary_sensor.ha_safe": { entity_id: "binary_sensor.ha_safe", state: "off", attributes: { entity_role: "safe_mode" } },
+    "sensor.ha_cpu": { entity_id: "sensor.ha_cpu", state: "24.2", attributes: { entity_role: "cpu_usage", cores: 4, load_1m: 0.45 } },
+    "sensor.ha_mem": { entity_id: "sensor.ha_mem", state: "48.0", attributes: { entity_role: "memory_usage", used_gb: 3.84, total_gb: 8.0, core_rss_mb: 312 } },
+    "sensor.ha_storage": {
+      entity_id: "sensor.ha_storage",
+      state: "32.0",
+      attributes: {
+        entity_role: "storage_usage",
+        used_gb: 41.0,
+        total_gb: 128.0,
+        free_gb: 87.0,
+        volumes: [{ id: "config", name: "Config", mount_point: "/config", fs_type: "ext4", used_gb: 41.0, total_gb: 128.0, used_pct: 32.0, healthy: true }],
+        system_bays: [
+          { id: "config_storage", name: "Storage", kind: "STORAGE", metric: "32%", meta: "ext4", healthy: true, detail: "Terpakai 41 GB dari 128 GB" },
+          { id: "recorder_db", name: "Recorder", kind: "SQLITE", metric: "420 MB", meta: "WAL 8 MB", healthy: true, detail: "SQLite 420 MB" },
+        ],
+        recorder: { engine: "SQLite", db_found: true, db_size_mb: 420.0, wal_size_mb: 8.0 },
+        logs: { log_size_mb: 1.2, warnings: 1, errors: 0, recent_errors: [] },
+        backups: { count: 3, total_size_gb: 2.1, items: [{ slug: "b1", name: "Daily Backup", size_mb: 720, date: "2026-12-16T01:00:00Z", type: "full" }] },
+      },
+    },
+    "sensor.ha_db": { entity_id: "sensor.ha_db", state: "420.0", attributes: { entity_role: "db_size" } },
+    "sensor.ha_down": { entity_id: "sensor.ha_down", state: "42.5", attributes: { entity_role: "net_download", interfaces: ["eth0"] } },
+    "sensor.ha_up": { entity_id: "sensor.ha_up", state: "11.2", attributes: { entity_role: "net_upload", interfaces: ["eth0"] } },
+    "sensor.ha_evt": { entity_id: "sensor.ha_evt", state: "88", attributes: { entity_role: "event_rate" } },
+    "sensor.ha_ent": { entity_id: "sensor.ha_ent", state: "320", attributes: { entity_role: "entities_total", devices_total: 40, areas_total: 7, unavailable_list: [] } },
+    "sensor.ha_autos": {
+      entity_id: "sensor.ha_autos",
+      state: "1",
+      attributes: {
+        entity_role: "automations_active",
+        total: 2,
+        enabled: 1,
+        disabled: 1,
+        automations: [
+          { entity_id: "automation.porch", name: "<script>xss</script> Porch Light", enabled: true, state: "on", mode: "single" },
+          { entity_id: "automation.away", name: "Away Mode", enabled: false, state: "off", mode: "single" },
+        ],
+      },
+    },
+    "sensor.ha_ints": {
+      entity_id: "sensor.ha_ints",
+      state: "2",
+      attributes: {
+        entity_role: "integrations_loaded",
+        total: 2,
+        loaded: 2,
+        error: 0,
+        integrations: [
+          { entry_id: "e_mqtt", domain: "mqtt", title: "MQTT", state: "loaded", is_custom: false },
+          { entry_id: "e_ha", domain: "ha_self", title: "Home Assistant Self", state: "loaded", is_custom: true },
+        ],
+      },
+    },
+    "sensor.ha_upds": { entity_id: "sensor.ha_upds", state: "1", attributes: { entity_role: "updates_pending", updates: [] } },
+    "switch.ha_auto_heal": { entity_id: "switch.ha_auto_heal", state: "off", attributes: { entity_role: "auto_heal" } },
+    "switch.ha_addon_mqtt": { entity_id: "switch.ha_addon_mqtt", state: "on", attributes: { entity_role: "addon_switch", slug: "core_mosquitto" } },
+    "button.ha_refresh": { entity_id: "button.ha_refresh", state: "unknown", attributes: { entity_role: "refresh" } },
+    "button.ha_restart": { entity_id: "button.ha_restart", state: "unknown", attributes: { entity_role: "restart_core" } },
+    "button.ha_reboot": { entity_id: "button.ha_reboot", state: "unknown", attributes: { entity_role: "reboot_host" } },
+  },
+  callService(domain, service, data) {
+    serviceCalls.push({ domain, service, data });
+  },
+};
+
+card.hass = mockHass;
+const sr = card.shadowRoot;
+assert.ok(sr.getElementById("sec-header").innerHTML.includes("Rumah Pintar"));
+assert.ok(!sr.getElementById("sec-header").innerHTML.includes('data-action="restart-core"'));
+assert.ok(!sr.getElementById("sec-header").innerHTML.includes('data-action="refresh"'));
+assert.ok(sr.getElementById("sec-system").innerHTML.includes('data-action="restart-core"'));
+assert.ok(sr.getElementById("sec-system").innerHTML.includes('data-action="reboot-host"'));
+assert.ok(sr.getElementById("sec-resources").innerHTML.includes("24%"));
+assert.ok(sr.getElementById("sec-network").innerHTML.includes("42.50"));
+assert.ok(sr.getElementById("sec-storage").innerHTML.includes("420.00 MB"));
+
+// System Bay Inspector
+card._handleClick({ target: { closest: () => ({ dataset: { action: "inspect-bay", bayId: "recorder_db" } }) } });
+assert.ok(sr.getElementById("sec-bays").innerHTML.includes("SQLite 420 MB"));
+
+// Jump to Automations + XSS guard
+card._handleClick({ target: { closest: () => ({ dataset: { action: "jump-autos", filter: "all" } }) } });
+assert.equal(sr.getElementById("tab-automations").classList.contains("hidden"), false);
+assert.ok(sr.getElementById("sec-autos").innerHTML.includes("&lt;script&gt;xss&lt;/script&gt; Porch Light"));
+assert.ok(!sr.getElementById("sec-autos").innerHTML.includes("<script>xss</script>"));
+
+// Trigger & Toggle Automation
+card._handleClick({ target: { closest: () => ({ dataset: { action: "trigger-automation", entity: "automation.porch" } }) } });
+assert.equal(serviceCalls.pop().service, "trigger_automation");
+
+card._handleClick({ target: { closest: () => ({ dataset: { action: "toggle-automation", entity: "automation.porch", switchEntity: "", enabled: "1" } }) } });
+const togCall = serviceCalls.pop();
+assert.equal(togCall.domain, "ha_self");
+assert.equal(togCall.service, "toggle_automation");
+assert.equal(togCall.data.enable, false);
+
+// Integrations filter & reload
+card._handleClick({ target: { closest: () => ({ dataset: { action: "filter-autos", filter: "integrations" } }) } });
+assert.ok(sr.getElementById("sec-autos").innerHTML.includes("MQTT"));
+card._handleClick({ target: { closest: () => ({ dataset: { action: "reload-integration", entryId: "e_mqtt" } }) } });
+assert.equal(serviceCalls.pop().data.target_entry_id, "e_mqtt");
+
+// 2-step safe Restart Core & Reboot Host confirmation sheet
+const restartBtn = { dataset: { action: "restart-core" } };
+card._handleClick({ target: { closest: () => restartBtn } });
+assert.equal(card._restartCorePending, true);
+assert.ok(sr.getElementById("sec-system").innerHTML.includes("m3-dialog-card"));
+card._handleClick({ target: { closest: () => ({ dataset: { action: "cancel-power" } }) } });
+assert.equal(card._restartCorePending, false);
+card._handleClick({ target: { closest: () => restartBtn } });
+card._handleClick({ target: { closest: () => restartBtn } });
+assert.equal(serviceCalls.pop().data.entity_id, "button.ha_restart");
+
+// Color theme & all 6 network styles + realtime speed reactivity
+for (const themeKey of ["auto", "ha_blue", "zimaos", "teal", "violet", "amber", "rose", "monochrome"]) {
+  card.setConfig({ type: "custom:homeassistant-card", color_theme: themeKey, theme_mode: "light" });
+  card.hass = mockHass;
+  assert.ok(sr.getElementById("card-root").className.includes(`theme-${themeKey}`));
+}
+
+const bridgeSlot = sr.getElementById("net-bridge-slot");
+for (const [styleKey, marker] of [
+  ["fiber", "fiber-comet"],
+  ["ethernet", "eth-chev"],
+  ["spectrum", "sp-bar"],
+  ["rail", "mid-pill"],
+  ["wavy", "wavy-cap"],
+]) {
+  card.setConfig({ type: "custom:homeassistant-card", network_style: styleKey, network_speed_mode: "realtime" });
+  card.hass = mockHass;
+  assert.equal(bridgeSlot.classList.contains("hidden"), false);
+  assert.ok(bridgeSlot.innerHTML.includes(marker));
+}
+card.setConfig({ type: "custom:homeassistant-card", network_style: "none" });
+card.hass = mockHass;
+assert.equal(bridgeSlot.classList.contains("hidden"), true);
+
+card.disconnectedCallback();
+console.log("ALL HOME ASSISTANT SELF CARD JS TESTS PASSED");

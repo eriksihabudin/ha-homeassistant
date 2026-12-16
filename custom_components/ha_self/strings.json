@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add Home Assistant Self Monitor",
+        "description": "Monitor this local Home Assistant instance (zero credentials needed) or connect to another Home Assistant server via REST API.",
+        "data": {
+          "mode": "Monitoring Mode",
+          "name": "Display Name (Optional)"
+        }
+      },
+      "remote": {
+        "title": "Connect to Remote Home Assistant",
+        "description": "Enter the host, port, and Long-Lived Access Token of the target Home Assistant instance.",
+        "data": {
+          "host": "Host or IP Address",
+          "port": "Port",
+          "token": "Long-Lived Access Token",
+          "use_ssl": "Use HTTPS (SSL)",
+          "verify_ssl": "Verify SSL Certificate",
+          "name": "Display Name (Optional)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate Remote Home Assistant",
+        "description": "Update the Long-Lived Access Token for {host}.",
+        "data": {
+          "token": "Long-Lived Access Token"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Home Assistant Self",
+        "description": "Update display name or remote connection settings.",
+        "data": {
+          "name": "Display Name",
+          "host": "Host or IP Address",
+          "port": "Port",
+          "token": "Long-Lived Access Token",
+          "use_ssl": "Use HTTPS (SSL)",
+          "verify_ssl": "Verify SSL Certificate"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the Home Assistant REST API. Check host, port, SSL, and network.",
+      "invalid_auth": "Invalid or expired Long-Lived Access Token.",
+      "unknown": "Unexpected error occurred."
+    },
+    "abort": {
+      "already_configured": "This Home Assistant instance is already configured.",
+      "reauth_successful": "Re-authentication succeeded.",
+      "reconfigure_successful": "Configuration updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Home Assistant Self Options",
+        "data": {
+          "scan_interval": "Polling interval (seconds)",
+          "enable_addon_switches": "Create switch entities for Supervisor add-ons",
+          "enable_automation_switches": "Create mirror switch entities for automations",
+          "enable_storage_sensors": "Create per-volume storage usage sensors"
+        }
+      }
+    }
+  }
+}

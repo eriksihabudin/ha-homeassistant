@@ -1,0 +1,56 @@
+"""Shared entity base class and DeviceInfo helpers for Home Assistant Self."""
+from __future__ import annotations
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .api import is_corrupted_title
+from .const import CONF_HOST, CONF_MODE, CONF_NAME, DEFAULT_MODEL, DOMAIN, MANUFACTURER, MODE_REMOTE
+from .coordinator import HASelfCoordinator
+
+
+def build_ha_self_device_info(coordinator: HASelfCoordinator, entry: ConfigEntry) -> DeviceInfo:
+    """Build Home Assistant DeviceInfo for this local or remote HA instance."""
+    sys_info = (coordinator.data or {}).get("system", {}) if coordinator.data else {}
+    mode = entry.data.get(CONF_MODE, coordinator.mode)
+    model = sys_info.get("installation_type") or sys_info.get("model") or DEFAULT_MODEL
+    core_ver = sys_info.get("core_version")
+    arch = sys_info.get("arch") or None
+    raw_title = (entry.title or "").strip()
+
+    if not raw_title or is_corrupted_title(raw_title):
+        loc = sys_info.get("location_name") or entry.data.get(CONF_NAME) or DEFAULT_MODEL
+        if mode == MODE_REMOTE and entry.data.get(CONF_HOST):
+            dev_name = f"{loc} ({entry.data[CONF_HOST]})"
+        else:
+            dev_name = f"{loc} (Local)"
+    else:
+        dev_name = raw_title
+
+    kwargs: dict[str, object] = {
+        "identifiers": {(DOMAIN, entry.entry_id)},
+        "manufacturer": MANUFACTURER,
+        "name": dev_name,
+        "model": model,
+        "sw_version": core_ver if core_ver and core_ver != "Unknown" else None,
+        "hw_version": arch,
+        "configuration_url": sys_info.get("base_url") or "/config/dashboard",
+    }
+    return DeviceInfo(**kwargs)
+
+
+class HASelfDeviceEntity(CoordinatorEntity[HASelfCoordinator]):
+    """Base entity attached to the Home Assistant Self device."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: HASelfCoordinator, entry: ConfigEntry, suffix: str) -> None:
+        super().__init__(coordinator)
+        self.entry = entry
+        self._attr_unique_id = f"{entry.entry_id}_{suffix}"
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Return dynamic DeviceInfo so Core/OS updates reflect automatically."""
+        return build_ha_self_device_info(self.coordinator, self.entry)

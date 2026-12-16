@@ -1,0 +1,204 @@
+toggle_automation:
+  name: Toggle automation
+  description: Enable, disable, or toggle a Home Assistant automation.
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional Home Assistant Self integration entry ID when multiple instances exist.
+      required: false
+      selector:
+        text:
+    entity_id:
+      name: Automation entity ID
+      description: Target automation entity ID (e.g. automation.night_mode).
+      required: true
+      example: "automation.night_mode"
+      selector:
+        text:
+    enable:
+      name: Enable state
+      description: True to turn on, False to turn off; omit to toggle.
+      required: false
+      selector:
+        boolean:
+
+trigger_automation:
+  name: Trigger automation
+  description: Trigger a Home Assistant automation immediately.
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional Home Assistant Self entry ID.
+      required: false
+      selector:
+        text:
+    entity_id:
+      name: Automation entity ID
+      description: Target automation entity ID to trigger.
+      required: true
+      example: "automation.night_mode"
+      selector:
+        text:
+
+reload_integration:
+  name: Reload integration
+  description: Reload a specific Home Assistant config entry by entry_id.
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional Home Assistant Self entry ID.
+      required: false
+      selector:
+        text:
+    target_entry_id:
+      name: Target config entry ID
+      description: Config entry ID of the integration to reload.
+      required: true
+      selector:
+        text:
+
+reload_domain:
+  name: Reload YAML domain
+  description: Reload a Home Assistant domain (automation, script, scene, template, group, core, or all).
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional Home Assistant Self entry ID.
+      required: false
+      selector:
+        text:
+    domain:
+      name: Target domain
+      description: Domain key to reload (e.g. automation, script, scene, template, all).
+      required: true
+      example: "automation"
+      selector:
+        text:
+
+addon_action:
+  name: Manage Supervisor add-on
+  description: Start, stop, restart, or update a Home Assistant Supervisor add-on.
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional Home Assistant Self entry ID.
+      required: false
+      selector:
+        text:
+    slug:
+      name: Add-on slug
+      description: Supervisor add-on slug (e.g. core_mosquitto).
+      required: true
+      example: "core_mosquitto"
+      selector:
+        text:
+    action:
+      name: Action
+      description: Action to execute on the add-on.
+      required: true
+      example: "restart"
+      selector:
+        select:
+          options:
+            - start
+            - stop
+            - restart
+            - update
+
+create_backup:
+  name: Create Home Assistant backup
+  description: Trigger a new Home Assistant backup via Supervisor or the Backup integration.
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional Home Assistant Self entry ID.
+      required: false
+      selector:
+        text:
+    name:
+      name: Backup name
+      description: Optional backup display name.
+      required: false
+      selector:
+        text:
+
+purge_recorder:
+  name: Purge & repack recorder database
+  description: Purge old recorder states/events and optionally repack the SQLite database.
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional Home Assistant Self entry ID.
+      required: false
+      selector:
+        text:
+    keep_days:
+      name: Keep days
+      description: Number of days of history to keep.
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 3650
+    repack:
+      name: Repack database
+      description: Reclaim unused SQLite disk space after purging.
+      required: false
+      default: true
+      selector:
+        boolean:
+
+clear_error_log:
+  name: Clear system error log
+  description: Clear in-memory system_log entries on Home Assistant.
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional Home Assistant Self entry ID.
+      required: false
+      selector:
+        text:
+
+check_config:
+  name: Check Home Assistant configuration
+  description: Validate configuration.yaml and YAML files.
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional Home Assistant Self entry ID.
+      required: false
+      selector:
+        text:
+
+restart_core:
+  name: Restart Home Assistant Core
+  description: Safely restart Home Assistant Core.
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional Home Assistant Self entry ID.
+      required: false
+      selector:
+        text:
+
+reboot_host:
+  name: Reboot Home Assistant OS host
+  description: Reboot the host machine (requires Supervisor).
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional Home Assistant Self entry ID.
+      required: false
+      selector:
+        text:
+
+deep_probe:
+  name: Run deep health probe
+  description: Inspect Home Assistant runtime, storage, database, and integrations with automatic secret redaction.
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional Home Assistant Self entry ID.
+      required: false
+      selector:
+        text:

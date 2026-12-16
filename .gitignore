@@ -1,0 +1,26 @@
+# Python / Home Assistant
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+.coverage
+htmlcov/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Secrets / Local overrides
+.env
+.env.*
+*.local
+*credentials*
+*.key
+*.pem
