@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
 import tempfile
 import unittest
 
@@ -85,6 +86,7 @@ class TestApiAndProbes(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(sanitize_hardware_model("cat: /proc/device-tree: No such file"), "")
         self.assertEqual(sanitize_hardware_model("To Be Filled By O.E.M."), "")
+        self.assertEqual(sanitize_hardware_model("94"), "")
         self.assertEqual(sanitize_hardware_model("Raspberry Pi 5"), "Raspberry Pi 5")
         self.assertTrue(is_corrupted_title("cat: /sys/class/dmi: No such file or directory"))
 
@@ -164,6 +166,51 @@ class TestApiAndProbes(unittest.IsolatedAsyncioTestCase):
             self.assertAlmostEqual(second["cpu"]["percent"], 62.5, places=1)
             self.assertGreater(second["network"]["download_mbps"], 5.0)
             self.assertGreater(second["network"]["upload_mbps"], 2.0)
+
+    def test_probe_x86_cpu_model_core_uptime_and_vlan_dedup(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            proc = root / "proc"
+            sysfs = root / "sys"
+            cfg = root / "config"
+            (proc / "self").mkdir(parents=True)
+            (proc / "net").mkdir(parents=True)
+            sysfs.mkdir(parents=True)
+            cfg.mkdir(parents=True)
+
+            # x86_64 cpuinfo puts numeric `model : 94` before `model name`
+            (proc / "cpuinfo").write_text(
+                "processor\t: 0\n"
+                "vendor_id\t: GenuineIntel\n"
+                "cpu family\t: 6\n"
+                "model\t\t: 94\n"
+                "model name\t: Generic x86_64 Processor\n"
+            )
+            (proc / "meminfo").write_text("MemTotal: 4194304 kB\nMemAvailable: 2097152 kB\n")
+            (proc / "uptime").write_text("10000.0 5000.0\n")
+            try:
+                clk_tck = int(os.sysconf("SC_CLK_TCK"))
+            except (AttributeError, ValueError, OSError):
+                clk_tck = 100
+            start_ticks = 9000 * clk_tck
+            fields = ["S"] + ["0"] * 18 + [str(start_ticks), "0", "0"]
+            (proc / "self" / "stat").write_text(f"42 (python3 test) {' '.join(fields)}\n")
+            (proc / "net" / "dev").write_text(
+                "Inter-|   Receive\n"
+                " face |bytes packets errs drop fifo frame compressed multicast|bytes packets\n"
+                "    lo: 1000 0 0 0 0 0 0 0 1000 0\n"
+                "  eth0: 2000000 100 0 0 0 0 0 0 500000 50\n"
+                "eth0.20: 1500000 80 0 0 0 0 0 0 400000 40\n"
+                "eth0.30: 500000 20 0 0 0 0 0 0 100000 10\n"
+                " wlan0: 100000 10 0 0 0 0 0 0 50000 5\n"
+            )
+
+            probe = LocalSystemProbe(proc_root=proc, sys_root=sysfs)
+            res = probe.collect_sync(str(cfg), include_slow=False)
+            self.assertEqual(res["cpu"]["model"], "Generic x86_64 Processor")
+            self.assertEqual(res["host_uptime_sec"], 10000)
+            self.assertEqual(res["core_uptime_sec"], 1000)
+            self.assertEqual([i["name"] for i in res["network"]["interfaces"]], ["eth0", "wlan0"])
 
     async def test_supervisor_and_remote_clients(self) -> None:
         sup_routes = {

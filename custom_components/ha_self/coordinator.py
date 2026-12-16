@@ -25,6 +25,7 @@ from .api import (
     SupervisorClient,
     is_corrupted_title,
     redact_sensitive,
+    redact_string_secrets,
     sanitize_hardware_model,
 )
 from .const import (
@@ -207,6 +208,72 @@ class HASelfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if hasattr(self.hass, "async_add_executor_job"):
             return await self.hass.async_add_executor_job(func, *args)
         return func(*args)
+
+    def _extract_in_memory_system_log(self) -> dict[str, Any]:
+        """Inspect HA's in-memory system_log buffer when home-assistant.log on disk is empty."""
+        warnings = 0
+        errors = 0
+        recent_errors: list[str] = []
+        hass_data = getattr(self.hass, "data", None)
+        if not isinstance(hass_data, dict):
+            return {"warnings": 0, "errors": 0, "recent_errors": []}
+
+        handler = hass_data.get("system_log")
+        if handler is None:
+            for k, v in hass_data.items():
+                if (
+                    k == "system_log"
+                    or getattr(k, "name", None) == "system_log"
+                    or getattr(k, "value", None) == "system_log"
+                    or "system_log" in str(k)
+                ) and hasattr(v, "records"):
+                    handler = v
+                    break
+
+        records_obj = getattr(handler, "records", None) if handler is not None else None
+        if records_obj is None:
+            return {"warnings": 0, "errors": 0, "recent_errors": []}
+
+        try:
+            if callable(getattr(records_obj, "to_list", None)):
+                raw_items = list(records_obj.to_list())
+            elif isinstance(records_obj, dict):
+                raw_items = list(records_obj.values())
+            else:
+                raw_items = list(records_obj)
+        except Exception:  # pragma: no cover - defensive
+            return {"warnings": 0, "errors": 0, "recent_errors": []}
+
+        for item in raw_items:
+            if isinstance(item, dict):
+                lvl = str(item.get("level", "")).upper()
+                cnt = max(1, int(item.get("count", 1) or 1))
+                msg = item.get("message", "")
+                name = str(item.get("name", "") or "")
+            else:
+                lvl = str(getattr(item, "level", "")).upper()
+                cnt = max(1, int(getattr(item, "count", 1) or 1))
+                msg = getattr(item, "message", "")
+                name = str(getattr(item, "name", "") or "")
+
+            if isinstance(msg, (list, tuple, deque)):
+                msg_str = str(msg[0]) if msg else ""
+            else:
+                msg_str = str(msg or "")
+
+            if lvl in ("WARNING", "WARN", "30"):
+                warnings += cnt
+            elif lvl in ("ERROR", "CRITICAL", "FATAL", "40", "50"):
+                errors += cnt
+                snippet = f"[{name}] {msg_str}".strip() if name else msg_str.strip()
+                if snippet:
+                    recent_errors.append(redact_string_secrets(snippet[:220], redact_ips=True))
+
+        return {
+            "warnings": warnings,
+            "errors": errors,
+            "recent_errors": recent_errors[-5:],
+        }
 
     def _introspect_local_hass(self) -> dict[str, Any]:
         """Collect in-memory entities, automations, integrations, devices, and updates."""
@@ -425,7 +492,17 @@ class HASelfCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._slow_cache["backups"] = local_sys.get("backups", {})
 
         recorder = local_sys.get("recorder") or self._slow_cache.get("recorder", {})
-        logs = local_sys.get("logs") or self._slow_cache.get("logs", {})
+        logs = dict(local_sys.get("logs") or self._slow_cache.get("logs", {}))
+        logs.setdefault("log_size_mb", 0.0)
+        mem_logs = self._extract_in_memory_system_log()
+        if mem_logs["warnings"] > 0 or mem_logs["errors"] > 0:
+            merged_w = max(int(logs.get("warnings", 0)), int(mem_logs["warnings"]))
+            merged_e = max(int(logs.get("errors", 0)), int(mem_logs["errors"]))
+            merged_recent = list(logs.get("recent_errors") or []) or list(mem_logs["recent_errors"])
+            logs["warnings"] = merged_w
+            logs["errors"] = merged_e
+            logs["issues_total"] = merged_w + merged_e
+            logs["recent_errors"] = merged_recent[-5:]
         backups = dict(local_sys.get("backups") or self._slow_cache.get("backups", {}))
 
         if sup_data.get("available") and sup_data.get("backups"):

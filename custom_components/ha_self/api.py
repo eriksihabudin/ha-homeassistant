@@ -160,7 +160,7 @@ def sanitize_hardware_model(value: Any) -> str:
     if not isinstance(value, str):
         return ""
     text = value.strip()
-    if not text or "\n" in text or "\r" in text:
+    if not text or "\n" in text or "\r" in text or text.isdigit():
         return ""
     low = text.lower()
     if any(
@@ -337,14 +337,24 @@ class LocalSystemProbe:
             cpu_pct = round(min(100.0, (load_1m / max(1, cores)) * 100.0), 1)
 
         cpu_model = ""
+        fallback_model = ""
         cpuinfo = self._read_text(self._proc / "cpuinfo")
         for line in cpuinfo.splitlines():
-            low = line.lower()
-            if low.startswith(("model name", "hardware", "model\t", "model :")) and ":" in line:
-                cand = sanitize_hardware_model(line.split(":", 1)[1].strip())
+            if ":" not in line:
+                continue
+            key_raw, val_raw = line.split(":", 1)
+            key = key_raw.strip().lower()
+            if key == "model name":
+                cand = sanitize_hardware_model(val_raw)
                 if cand:
                     cpu_model = cand
                     break
+            elif not fallback_model and key in ("hardware", "model", "processor"):
+                cand = sanitize_hardware_model(val_raw)
+                if cand:
+                    fallback_model = cand
+        if not cpu_model:
+            cpu_model = fallback_model
 
         return {
             "percent": cpu_pct,
@@ -447,14 +457,19 @@ class LocalSystemProbe:
             if ":" not in line:
                 continue
             iface, stats = line.split(":", 1)
-            iface_name = iface.strip()
+            iface_name = iface.strip().split("@", 1)[0]
             fields = stats.split()
             if len(fields) >= 9:
                 rx_bytes = _safe_int(fields[0])
                 tx_bytes = _safe_int(fields[8])
                 raw_ifaces[iface_name] = (rx_bytes, tx_bytes)
 
-        physical = {k: v for k, v in raw_ifaces.items() if not _is_virtual_iface(k)}
+        physical = {
+            k: v
+            for k, v in raw_ifaces.items()
+            if not _is_virtual_iface(k)
+            and not ("." in k and k.split(".", 1)[0] in raw_ifaces)
+        }
         selected = physical if physical else {k: v for k, v in raw_ifaces.items() if k != "lo"}
 
         rx_bps = 0.0
@@ -657,13 +672,29 @@ class LocalSystemProbe:
 
     def _collect_uptime(self) -> tuple[int, int]:
         core_uptime = max(0, int(time.monotonic() - self._start_monotonic))
-        host_uptime = core_uptime
+        host_uptime_f = 0.0
         uptime_text = self._read_text(self._proc / "uptime").strip()
         if uptime_text:
             first = uptime_text.split()[0]
-            parsed = _safe_int(_safe_float(first, 0.0), 0)
-            if parsed > 0:
-                host_uptime = parsed
+            parsed_f = _safe_float(first, 0.0)
+            if parsed_f > 0:
+                host_uptime_f = parsed_f
+
+        host_uptime = int(host_uptime_f) if host_uptime_f > 0 else core_uptime
+
+        stat_text = self._read_text(self._proc / "self" / "stat").strip()
+        rpar = stat_text.rfind(")")
+        if rpar != -1 and host_uptime_f > 0:
+            after = stat_text[rpar + 2 :].split()
+            if len(after) > 19:
+                start_ticks = _safe_int(after[19], -1)
+                try:
+                    clk_tck = int(os.sysconf("SC_CLK_TCK"))
+                except (AttributeError, ValueError, OSError):
+                    clk_tck = 100
+                if start_ticks >= 0 and clk_tck > 0:
+                    core_uptime = max(0, int(host_uptime_f - (start_ticks / float(clk_tck))))
+
         return core_uptime, host_uptime
 
     def collect_sync(

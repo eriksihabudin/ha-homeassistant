@@ -223,6 +223,24 @@ class TestHASelfCoordinator(unittest.IsolatedAsyncioTestCase):
             coord.async_shutdown_listeners()
             self.assertEqual(hass.bus.listeners.get(EVENT_STATE_CHANGED, []), [])
 
+            # Verify in-memory system_log fallback when home-assistant.log on disk is empty
+            hass.data["system_log"] = type(
+                "_SysLogHandler",
+                (),
+                {
+                    "records": [
+                        type("_Rec", (), {"level": "WARNING", "count": 2, "name": "test.warn", "message": ["slow"]})(),
+                        {"level": "ERROR", "count": 1, "name": "test.err", "message": ["Auth failed http://192.168.1.50"]},
+                    ]
+                },
+            )()
+            coord.invalidate_slow_cache()
+            await coord.async_config_entry_first_refresh()
+            self.assertEqual(coord.data["storage"]["logs"]["warnings"], 2)
+            self.assertEqual(coord.data["storage"]["logs"]["errors"], 1)
+            self.assertEqual(coord.data["storage"]["logs"]["issues_total"], 3)
+            self.assertNotIn("192.168.1.50", coord.data["storage"]["logs"]["recent_errors"][0])
+
     async def test_remote_refresh_and_auth_error(self) -> None:
         hass = HomeAssistant()
         entry = ConfigEntry(

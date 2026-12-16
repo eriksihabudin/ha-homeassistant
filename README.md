@@ -5,7 +5,7 @@
 # Home Assistant Self — Integrasi & Command Center Card
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-1.0.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-homeassistant)
+[![Version](https://img.shields.io/badge/Version-1.0.1-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-homeassistant)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*zero external dependencies*) untuk memantau dan mengelola **Home Assistant itu sendiri langsung dari dalam Home Assistant** — mendukung mode **Local Self-Monitor (1-klik tanpa password/token)** pada instance yang sedang berjalan maupun mode **Remote REST API** untuk memantau server Home Assistant lain di jaringan Anda.
@@ -39,7 +39,7 @@ Integrasi **100% lokal** (*zero external dependencies*) untuk memantau dan menge
 
 ---
 
-## 🧩 Struktur & Kategori Entitas Home Assistant (`v1.0.0`)
+## 🧩 Struktur & Kategori Entitas Home Assistant (`v1.0.1`)
 
 Domain integrasi menggunakan **`ha_self`** (tidak menimpa domain bawaan `homeassistant`). Entitas opsional (seperti `CPU: Temperature` dan `Add-ons: Running` / kontrol Add-on) hanya dibuat otomatis apabila tersedia di host agar dashboard bersih tanpa entitas `Unknown`.
 
@@ -85,9 +85,9 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install/update dan restart Home Assistant, lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Home Assistant Command Center Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ha_self/homeassistant-card.js?v=1.0.0` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ha_self/homeassistant-card.js?v=1.0.1` dengan tipe `module`.
 
-### Fitur Utama Card (`v1.0.0` — Material Design 3 Expressive)
+### Fitur Utama Card (`v1.0.1` — Material Design 3 Expressive)
 - **Harmoni Tema Home Assistant & 8 Preset Warna:** Hierarki netral *Surface Container* M3 dengan 8 pilihan **Tema Warna** (`Auto (HA)`, `HA Sky Blue`, `ZimaOS Blue`, `Teal Ocean`, `Violet`, `Warm Amber`, `Rose Coral`, `Monochrome`) serta **Mode Tema** (`Otomatis`, `Gelap`, `Terang`).
 - **6 Gaya Network Flow Bridge & Animasi Real-Time:** Pemilih visual `network_style` (**Fiber-Optic**, **Ethernet**, **Spectrum**, **Rail + Pill**, **Wavy M3**, atau **Sembunyikan**) serta `network_speed_mode` (**Realtime** via Web Animations `playbackRate`, **Konstan**, atau **Statis**) lengkap dengan grafik sparkline & laju `evt/mnt`.
 - **Editorial Hero Banner & M3 Navigation Bar:** Kartu hero bertingkat dengan status *eyebrow pill*, emblem rumah pintar *12-lobed scalloped cookie*, banner update *clickable*, serta bilah **Material 3 Navigation Bar** dengan indikator pill memantul (*spring physics*).

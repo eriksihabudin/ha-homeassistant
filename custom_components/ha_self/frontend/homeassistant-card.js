@@ -1,5 +1,5 @@
 /**
- * Home Assistant Command Center Card & Visual Editor (v1.0.0)
+ * Home Assistant Command Center Card & Visual Editor (v1.0.1)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -17,7 +17,19 @@
 const DOMAIN = "ha_self";
 const CARD_TAG = "homeassistant-card";
 const EDITOR_TAG = "homeassistant-card-editor";
-const CARD_VERSION = "1.0.0";
+const CARD_VERSION = "1.0.1";
+
+const KNOWN_HA_SELF_ROLES = new Set([
+  "system_info", "core_version", "uptime", "cpu_usage", "cpu_temperature",
+  "memory_usage", "core_memory", "storage_usage", "storage_free", "volume_usage",
+  "db_size", "net_download", "net_upload", "event_rate", "entities_total",
+  "entities_unavailable", "automations_active", "integrations_loaded",
+  "updates_pending", "backups_total", "log_issues", "addons_running",
+  "system_online", "health_problem", "integrations_problem", "safe_mode",
+  "core_update", "auto_heal", "addon_switch", "automation_switch",
+  "refresh", "deep_probe", "reload_automations", "reload_failed",
+  "create_backup", "purge_recorder", "clear_log", "restart_core", "reboot_host",
+]);
 
 const DEFAULT_CONFIG = {
   type: `custom:${CARD_TAG}`,
@@ -827,6 +839,8 @@ function _m3SwitchHtml(isOn, attrsStr) {
 const CARD_CSS = `
   :host {
     display: block;
+    container-type: inline-size;
+    container-name: hacard;
 
     --md-ripple-hover-opacity: 0.08;
     --md-ripple-pressed-opacity: 0.14;
@@ -1102,6 +1116,13 @@ const CARD_CSS = `
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    min-width: 0;
+  }
+  .section-title > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .section-meta {
     font-size: 11px;
@@ -1110,7 +1131,13 @@ const CARD_CSS = `
     border-radius: var(--md-sys-shape-corner-full);
     background: var(--md-sys-color-surface-container-high);
     color: var(--md-sys-color-on-surface-variant);
+    max-width: 48%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
+  [data-action="more-info"] { cursor: pointer; }
 
   .inline-toast {
     margin-top: 10px;
@@ -1171,18 +1198,31 @@ const CARD_CSS = `
     color: var(--md-sys-color-on-surface-variant);
   }
   .hdr-chip.pill-shape { border-radius: var(--md-sys-shape-corner-full); }
+  .hdr-chip.preview {
+    background: var(--md-sys-color-tertiary-container);
+    color: var(--md-sys-color-on-tertiary-container);
+  }
 
   .ha-badge { width: 62px; height: 62px; flex-shrink: 0; overflow: visible; }
   .ha-cookie-bg { transform-origin: 31px 31px; animation: haM3CookieSpin 30s linear infinite; }
 
-  .hero-update-banner {
+  .hero-banners {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
     margin-top: 12px;
+  }
+  .hero-update-banner {
     padding: 6px 12px;
     border-radius: var(--md-sys-shape-corner-full);
     background: var(--md-sys-color-warning-container);
     color: var(--md-sys-color-on-warning-container);
     display: inline-flex; align-items: center; gap: 7px;
     font-size: 11.5px; font-weight: 700; cursor: pointer; border: none;
+  }
+  .hero-update-banner.err {
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
   }
 
   /* M3 Navigation Bar */
@@ -1193,7 +1233,7 @@ const CARD_CSS = `
     background: var(--md-sys-color-surface-container);
   }
   .tab-btn {
-    position: relative; overflow: hidden;
+    position: relative; overflow: hidden; min-width: 0;
     border: none; background: transparent; color: var(--md-sys-color-on-surface-variant);
     padding: 4px 2px; border-radius: 16px; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
@@ -1228,7 +1268,7 @@ const CARD_CSS = `
     background: var(--md-sys-color-surface-container-low);
     border: 1px solid var(--md-sys-color-outline-variant);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-    position: relative;
+    position: relative; min-width: 0; overflow: hidden;
   }
   .wavy-ring-wrap { position: relative; width: 112px; height: 112px; display: flex; align-items: center; justify-content: center; }
   .wavy-ring-svg { width: 112px; height: 112px; display: block; }
@@ -1239,12 +1279,14 @@ const CARD_CSS = `
     padding: 3px 10px; border-radius: var(--md-sys-shape-corner-full);
     background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
     font-size: 11px; font-weight: 700;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box;
   }
 
   .bento-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .bento-metric-card {
     flex: 1; border-radius: 24px; padding: 13px 15px;
-    display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+    min-width: 0; overflow: hidden; box-sizing: border-box;
   }
   .bento-metric-card.mem,
   .bento-metric-card.st {
@@ -1254,10 +1296,14 @@ const CARD_CSS = `
   }
   .bento-metric-card.warn { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); }
   .bento-metric-card.bad { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
-  .bento-metric-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .bento-metric-title { font-size: 13px; font-weight: 800; color: var(--md-sys-color-on-surface); }
-  .bento-metric-sub { font-size: 11px; font-weight: 600; opacity: 0.92; white-space: nowrap; }
-  .bento-metric-pct { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--md-sys-color-on-surface); }
+  .bento-metric-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+  .bento-metric-title { font-size: 13px; font-weight: 800; color: var(--md-sys-color-on-surface); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bento-metric-sub { font-size: 11px; font-weight: 600; opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bento-metric-pct { font-size: 23px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--md-sys-color-on-surface); flex-shrink: 0; }
+  .bento-metric-card.warn .bento-metric-title,
+  .bento-metric-card.warn .bento-metric-pct,
+  .bento-metric-card.bad .bento-metric-title,
+  .bento-metric-card.bad .bento-metric-pct { color: inherit; }
 
   .hw-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
   .hw-chip {
@@ -1437,7 +1483,8 @@ const CARD_CSS = `
 
   .traffic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .flow-card {
-    border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; overflow: hidden;
+    border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px;
+    overflow: hidden; min-width: 0; box-sizing: border-box;
   }
   .flow-card.down,
   .flow-card.up {
@@ -1446,11 +1493,11 @@ const CARD_CSS = `
   }
   .flow-card.down .flow-lbl .ui-ico { color: var(--md-sys-color-primary); }
   .flow-card.up .flow-lbl .ui-ico { color: var(--md-sys-color-tertiary); }
-  .flow-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; white-space: nowrap; }
-  .flow-lbl { font-size: 11px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
-  .flow-peak { font-size: 10px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .flow-val { font-size: 22px; font-weight: 800; line-height: 1.1; letter-spacing: -0.025em; color: var(--md-sys-color-on-surface); }
-  .flow-unit { font-size: 11.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-left: 4px; }
+  .flow-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
+  .flow-lbl { font-size: 11px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .flow-val { font-size: 21px; font-weight: 800; line-height: 1.1; letter-spacing: -0.025em; color: var(--md-sys-color-on-surface); white-space: nowrap; }
+  .flow-unit { font-size: 11px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-left: 4px; }
+  .flow-peak { font-size: 10px; font-weight: 600; color: var(--md-sys-color-on-surface-variant); opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .spark { width: 100%; height: 38px; display: block; margin-top: 2px; }
 
   /* Shape-Shifting System Bays + Inspector */
@@ -1458,12 +1505,13 @@ const CARD_CSS = `
     border-radius: 28px; background: var(--md-sys-color-surface-container); padding: 12px;
   }
   .faceplate-bar {
-    display: flex; align-items: center; justify-content: space-between;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 8px;
     padding: 2px 4px 10px 4px; font-size: 11.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant);
   }
   .faceplate-badge {
     padding: 3px 11px; border-radius: var(--md-sys-shape-corner-full); font-size: 10.5px; font-weight: 800;
     background: var(--md-sys-color-success-container); color: var(--md-sys-color-on-success-container);
+    white-space: nowrap; flex-shrink: 0;
   }
   .faceplate-badge.bad { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
   .faceplate { display: grid; grid-template-columns: repeat(var(--bay-count, 4), minmax(0, 1fr)); gap: 8px; }
@@ -1542,12 +1590,27 @@ const CARD_CSS = `
     color: var(--md-sys-color-on-warning-container);
     border-color: color-mix(in srgb, var(--md-sys-color-warning) 30%, transparent);
   }
+  .stat-tile.has-error {
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+    border-color: color-mix(in srgb, var(--md-sys-color-error) 35%, transparent);
+  }
   .stat-tile:active { transform: scale(0.94); border-radius: 14px; }
   .stat-num { font-size: 21px; font-weight: 800; line-height: 1.15; letter-spacing: -0.025em; color: var(--md-sys-color-on-surface); }
+  .stat-tile.has-update .stat-num,
+  .stat-tile.has-error .stat-num { color: inherit; }
   .stat-lbl { font-size: 10.5px; font-weight: 700; opacity: 0.92; margin-top: 3px; }
 
   /* Segmented Lists & Connected Filter Chips */
   .m3-seg-list { display: flex; flex-direction: column; gap: 3px; }
+  .int-err-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 10px 14px; border-radius: 20px; margin-bottom: 4px;
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+    font-size: 12px; font-weight: 600;
+  }
+  .int-err-bar > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
   .m3-seg-item {
     background: var(--md-sys-color-surface-container);
     padding: 10px 14px;
@@ -1557,7 +1620,8 @@ const CARD_CSS = `
       background-color 200ms var(--md-sys-motion-spring-default-effects),
       margin 350ms var(--md-sys-motion-spring-fast-spatial);
   }
-  .m3-seg-item:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px; }
+  .m3-seg-item:first-child,
+  .int-err-bar + .m3-seg-item { border-top-left-radius: 24px; border-top-right-radius: 24px; }
   .m3-seg-item:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
   .m3-seg-item:only-child { border-radius: 24px; }
   .m3-seg-item.is-expanded {
@@ -1639,6 +1703,7 @@ const CARD_CSS = `
   .mini-btn:active { border-radius: 10px; transform: scale(0.93); }
   .mini-btn.tonal { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
   .mini-btn.update { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); }
+  .mini-btn.err { background: var(--md-sys-color-error); color: #ffffff; }
 
   /* @material/web <md-switch> Anatomy (52x32px) */
   .tg-btn { cursor: pointer; border: none; background: transparent; padding: 0; display: inline-flex; align-items: center; }
@@ -1683,9 +1748,11 @@ const CARD_CSS = `
   /* Storage, DB & System Containers */
   .group-section { margin-bottom: 14px; }
   .group-section:last-child { margin-bottom: 0; }
-  .bar-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 700; margin-bottom: 7px; gap: 8px; }
-  .kv-seg { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; }
-  .kv-seg-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .bar-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; font-size: 12px; font-weight: 700; margin-bottom: 7px; gap: 6px 10px; }
+  .kv-seg { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; }
+  .kv-seg > strong { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+  .kv-seg .badge { flex-shrink: 0; }
+  .kv-seg-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; }
   .kv-sub { font-size: 11px; color: var(--md-sys-color-on-surface-variant); margin-top: 2px; }
 
   .badge {
@@ -1758,9 +1825,45 @@ const CARD_CSS = `
 
   .empty-msg { font-size: 12px; color: var(--md-sys-color-on-surface-variant); padding: 16px; text-align: center; background: var(--md-sys-color-surface-container); border-radius: 24px; }
 
-  @media (max-width: 500px) {
+  @container hacard (max-width: 440px) {
+    ha-card { padding: 15px; }
+    .hero-card { padding: 15px 16px; border-radius: 24px; }
+    .hdr-title { font-size: 19.5px; }
+    .ha-badge { width: 52px; height: 52px; }
+    .tab-bar { padding: 6px 5px; border-radius: 22px; }
+    .tab-btn { padding: 4px 1px; }
+    .m3-nav-pill { width: 44px; height: 28px; }
+    .m3-nav-lbl { font-size: 10px; letter-spacing: -0.02em; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .bento-hero-cpu { padding: 12px 10px; border-radius: 24px; }
+    .wavy-ring-wrap, .wavy-ring-svg { width: 98px; height: 98px; }
+    .wavy-ring-val { font-size: 22px; }
+    .cpu-core-pill { font-size: 10px; padding: 3px 8px; }
+    .bento-metric-card { padding: 11px 13px; border-radius: 20px; }
+    .bento-metric-pct { font-size: 20px; }
+    .flow-card { padding: 11px 12px; }
+    .flow-val { font-size: 19px; }
+    .bridge-pill { padding: 3px 8px; font-size: 10px; }
+    .faceplate { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .app-actions .btn-lbl { display: none; }
+    .app-actions .mini-btn { padding: 7px; border-radius: 50%; }
+    .pill-group { display: flex; width: 100%; gap: 6px; }
+    .pill-btn { flex: 1 1 auto; justify-content: center; border-radius: var(--md-sys-shape-corner-full); }
+  }
+  @container hacard (max-width: 390px) {
+    .section-title { flex-wrap: wrap; row-gap: 5px; }
+    .section-title > span:first-child { white-space: normal; }
+    .section-meta { max-width: 100%; }
+  }
+  @container hacard (max-width: 340px) {
     .bento-compute { grid-template-columns: 1fr; }
+    .bento-hero-cpu { flex-direction: row; justify-content: space-between; padding: 12px 14px; }
+    .bento-stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .bento-metric-card { padding: 11px 11px; }
+    .bento-metric-pct { font-size: 18.5px; }
     .traffic-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 480px) {
     .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .faceplate { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
@@ -2015,22 +2118,87 @@ class HomeAssistantSelfCard extends HTMLElement {
     if (!hass || !hass.states) return PREVIEW_STATES;
 
     const states = hass.states;
+    const devs = hass.devices ? Object.values(hass.devices) : [];
+    const haSelfDevIds = new Set();
+    const devEntryIdMap = new Map();
+    for (const dev of devs) {
+      const ids = dev.identifiers || [];
+      const pair = ids.find((p) => Array.isArray(p) && p[0] === DOMAIN);
+      if (pair && !dev.via_device_id) {
+        haSelfDevIds.add(dev.id);
+        if (pair[1]) devEntryIdMap.set(dev.id, String(pair[1]));
+      }
+    }
+
+    const firstDevId = HomeAssistantSelfCard._findFirstDeviceId(hass);
+    const targetDevId = (this._config.device_id && (haSelfDevIds.size === 0 || haSelfDevIds.has(this._config.device_id)))
+      ? this._config.device_id
+      : firstDevId;
     const entityEntries = hass.entities ? Object.values(hass.entities) : [];
-    const targetDevId = this._config.device_id || HomeAssistantSelfCard._findFirstDeviceId(hass);
 
     let candidateIds = [];
     if (entityEntries.length > 0) {
       candidateIds = entityEntries
-        .filter((e) => e.platform === DOMAIN && (!targetDevId || e.device_id === targetDevId))
+        .filter((e) => (
+          targetDevId
+            ? e.device_id === targetDevId
+            : (haSelfDevIds.has(e.device_id) || e.platform === DOMAIN)
+        ))
         .map((e) => e.entity_id)
         .filter((id) => Boolean(states[id]));
+      if (candidateIds.length === 0 && targetDevId && firstDevId && targetDevId !== firstDevId) {
+        candidateIds = entityEntries
+          .filter((e) => e.device_id === firstDevId || e.platform === DOMAIN)
+          .map((e) => e.entity_id)
+          .filter((id) => Boolean(states[id]));
+      }
     }
 
-    if (candidateIds.length === 0) {
-      candidateIds = Object.keys(states).filter((id) => {
+    if (candidateIds.length <= 2) {
+      const targetEntryId = targetDevId ? (devEntryIdMap.get(targetDevId) || "") : "";
+      const collected = new Set(candidateIds);
+
+      for (const id of Object.keys(states)) {
         const a = (states[id] && states[id].attributes) || {};
-        return id.includes("ha_self") || (a.entity_role === "system_info" && a.core_version !== undefined);
-      });
+        if (a.integration === DOMAIN) {
+          if (!targetEntryId || !a.ha_self_entry_id || a.ha_self_entry_id === targetEntryId) {
+            collected.add(id);
+          }
+        } else if (id.includes("ha_self")) {
+          collected.add(id);
+        }
+      }
+
+      // Backwards-compatible fallback (e.g. before HA Core restarts onto v1.0.1):
+      // locate unique ha_self system_info entity, derive device object_id prefix,
+      // and gather sibling entities sharing KNOWN_HA_SELF_ROLES.
+      let sysInfoId = "";
+      for (const id of Object.keys(states)) {
+        const a = (states[id] && states[id].attributes) || {};
+        if (a.entity_role === "system_info" && a.core_version !== undefined) {
+          if (!targetEntryId || !a.entry_id || a.entry_id === targetEntryId) {
+            sysInfoId = id;
+            break;
+          }
+        }
+      }
+      if (sysInfoId) {
+        collected.add(sysInfoId);
+        const objId = sysInfoId.split(".", 2)[1] || "";
+        const prefix = objId
+          .replace(/_info_system$/, "_")
+          .replace(/_system_info$/, "_");
+        if (prefix && prefix !== objId) {
+          for (const id of Object.keys(states)) {
+            const a = (states[id] && states[id].attributes) || {};
+            if (!KNOWN_HA_SELF_ROLES.has(a.entity_role)) continue;
+            if (a.entity_role === "system_info" && a.core_version === undefined) continue;
+            const curObj = id.split(".", 2)[1] || "";
+            if (curObj.startsWith(prefix)) collected.add(id);
+          }
+        }
+      }
+      candidateIds = [...collected];
     }
 
     if (candidateIds.length === 0) return PREVIEW_STATES;
@@ -2067,6 +2235,7 @@ class HomeAssistantSelfCard extends HTMLElement {
       addonSwitches: {},
       automationSwitches: {},
       refreshButton: null,
+      reloadFailedButton: null,
       restartCoreButton: null,
       rebootHostButton: null,
     };
@@ -2111,6 +2280,7 @@ class HomeAssistantSelfCard extends HTMLElement {
         else if (role === "automation_switch" && a.target_entity_id) res.automationSwitches[a.target_entity_id] = st;
       } else if (dom === "button") {
         if (role === "refresh" || id.endsWith("_refresh_data")) res.refreshButton = st;
+        else if (role === "reload_failed" || id.endsWith("_reload_failed_integrations")) res.reloadFailedButton = st;
         else if (role === "restart_core" || id.endsWith("_restart_home_assistant")) res.restartCoreButton = st;
         else if (role === "reboot_host" || id.endsWith("_reboot_host")) res.rebootHostButton = st;
       }
@@ -2236,6 +2406,8 @@ class HomeAssistantSelfCard extends HTMLElement {
 
   _renderHeader(data) {
     const infoAttrs = (data.systemInfo && data.systemInfo.attributes) || {};
+    const intAttrs = (data.integrationsLoaded && data.integrationsLoaded.attributes) || {};
+    const intError = _num(intAttrs.error, 0) || 0;
     const title = this._config.title || infoAttrs.location_name || "Home Assistant";
     const online = data.systemOnline ? data.systemOnline.state === "on" : true;
     const safeMode = (data.safeMode && data.safeMode.state === "on") || Boolean(infoAttrs.safe_mode);
@@ -2253,7 +2425,7 @@ class HomeAssistantSelfCard extends HTMLElement {
     const pillCls = !online ? "offline" : (safeMode ? "warn" : "online");
     const pillLbl = !online ? "Offline" : (safeMode ? "Safe Mode" : "Running");
 
-    const fp = `${title}|${online}|${safeMode}|${coreVer}|${hasUpdate}|${pendingUpd}|${uptimeStr}|${installType}`;
+    const fp = `${title}|${online}|${safeMode}|${coreVer}|${hasUpdate}|${pendingUpd}|${intError}|${uptimeStr}|${installType}|${Boolean(data._isPreview)}`;
     this._setSectionHtml("sec-header", "header", fp, () => `
       <div class="hero-card">
         <div class="hero-top">
@@ -2263,6 +2435,7 @@ class HomeAssistantSelfCard extends HTMLElement {
                 <span class="dot"></span>${pillLbl}
               </span>
               ${infoAttrs.mode === "remote" ? `<span class="hdr-chip pill-shape">Remote API</span>` : ""}
+              ${data._isPreview && !this._config._hide_preview_badge ? `<span class="hdr-chip pill-shape preview">Mode Pratinjau</span>` : ""}
             </div>
             <div class="hdr-title">${_esc(title)}</div>
             <div class="hdr-sub">
@@ -2273,11 +2446,21 @@ class HomeAssistantSelfCard extends HTMLElement {
           </div>
           ${_haCookieSvg(online, safeMode)}
         </div>
-        ${hasUpdate ? `
-          <button class="hero-update-banner" data-action="jump-tab" data-tab="system">
-            ${_uiIconSvg("update")}
-            <span>${pendingUpd > 0 ? `${pendingUpd} Update Tersedia` : "Update Home Assistant Tersedia"}</span>
-          </button>
+        ${(hasUpdate || intError > 0) ? `
+          <div class="hero-banners">
+            ${hasUpdate ? `
+              <button class="hero-update-banner" data-action="jump-tab" data-tab="system">
+                ${_uiIconSvg("update")}
+                <span>${pendingUpd > 0 ? `${pendingUpd} Update Tersedia` : "Update Home Assistant Tersedia"}</span>
+              </button>
+            ` : ""}
+            ${intError > 0 ? `
+              <button class="hero-update-banner err" data-action="jump-autos" data-filter="integrations">
+                ${_uiIconSvg("warning")}
+                <span>${intError} Integrasi Bermasalah</span>
+              </button>
+            ` : ""}
+          </div>
         ` : ""}
       </div>
     `);
@@ -2320,9 +2503,7 @@ class HomeAssistantSelfCard extends HTMLElement {
     const logAttrs = (data.logIssues && data.logIssues.attributes) || (stAttrs.logs || {});
 
     const coreRss = data.coreMemory ? _num(data.coreMemory.state) : _num(memAttrs.core_rss_mb);
-    const memSub = (memAttrs.used_gb !== undefined && memAttrs.total_gb)
-      ? `${memAttrs.used_gb}/${memAttrs.total_gb} GB${coreRss !== null ? ` • Core ${Math.round(coreRss)} MB` : ""}`
-      : (coreRss !== null ? `Core ${Math.round(coreRss)} MB` : "");
+    const memSub = _fmtGbPair(memAttrs.used_gb, memAttrs.total_gb);
     const stSub = _fmtGbPair(stAttrs.used_gb, stAttrs.total_gb);
     const cpuSub = cpuAttrs.cores
       ? `${cpuAttrs.cores} Core${cpuAttrs.load_1m !== null && cpuAttrs.load_1m !== undefined ? ` • Load ${cpuAttrs.load_1m}` : ""}`
@@ -2336,11 +2517,12 @@ class HomeAssistantSelfCard extends HTMLElement {
     const logWarns = _num(logAttrs.warnings, 0) || 0;
 
     const chips = [];
-    if (cpuTemp !== null) chips.push(["temp", `CPU: ${cpuTemp}°C`]);
-    if (dbSize !== null && dbSize > 0) chips.push(["db", `DB: ${dbSize >= 100 ? Math.round(dbSize) : dbSize.toFixed(1)} MB`]);
-    if (evtRate !== null) chips.push(["pulse", `Event: ${Math.round(evtRate)}/mnt`]);
-    if (totalEnt !== null) chips.push(["puzzle", `Entitas: ${Math.round(totalEnt)}${entAttrs.devices_total ? ` (${entAttrs.devices_total} Dev)` : ""}`]);
-    if (logErrs > 0 || logWarns > 0) chips.push(["warning", `Log: ${logErrs} Err / ${logWarns} Warn`]);
+    if (cpuTemp !== null) chips.push(["temp", `CPU: ${cpuTemp}°C`, data.cpuTemp && data.cpuTemp.entity_id]);
+    if (coreRss !== null && coreRss > 0) chips.push(["host", `Core: ${Math.round(coreRss)} MB`, data.coreMemory && data.coreMemory.entity_id]);
+    if (dbSize !== null && dbSize > 0) chips.push(["db", `DB: ${dbSize >= 100 ? Math.round(dbSize) : dbSize.toFixed(1)} MB`, data.dbSize && data.dbSize.entity_id]);
+    if (evtRate !== null) chips.push(["pulse", `Event: ${Math.round(evtRate)}/mnt`, data.eventRate && data.eventRate.entity_id]);
+    if (totalEnt !== null) chips.push(["puzzle", `Entitas: ${Math.round(totalEnt)}${entAttrs.devices_total ? ` (${entAttrs.devices_total} Dev)` : ""}`, data.entitiesTotal && data.entitiesTotal.entity_id]);
+    if (logErrs > 0 || logWarns > 0) chips.push(["warning", `Log: ${logErrs} Err / ${logWarns} Warn`, data.logIssues && data.logIssues.entity_id]);
 
     const fp = `${cpuPct}|${memPct}|${stPct}|${memSub}|${stSub}|${cpuSub}|${chips.map((c) => c[1]).join(",")}`;
     this._setSectionHtml("sec-resources", "resources", fp, () => {
@@ -2352,34 +2534,30 @@ class HomeAssistantSelfCard extends HTMLElement {
       return `
         <div class="section-title"><span>Sumber Daya Home Assistant</span></div>
         <div class="bento-compute">
-          <div class="bento-hero-cpu">
+          <div class="bento-hero-cpu" ${data.cpuUsage ? `data-action="more-info" data-entity="${_esc(data.cpuUsage.entity_id)}"` : ""}>
             ${_wavyCircularGaugeSvg(cpuPct, "CPU", cpuSub, cpuTone)}
             ${cpuSub ? `<span class="cpu-core-pill">${_esc(cpuSub)}</span>` : ""}
           </div>
           <div class="bento-stack">
-            <div class="bento-metric-card ${memCardCls}">
-              <div class="bento-metric-head">
-                <div>
-                  <div class="bento-metric-title">Memori</div>
-                  ${memSub ? `<div class="bento-metric-sub">${_esc(memSub)}</div>` : ""}
-                </div>
+            <div class="bento-metric-card ${memCardCls}" ${data.memoryUsage ? `data-action="more-info" data-entity="${_esc(data.memoryUsage.entity_id)}"` : ""}>
+              <div class="bento-metric-top">
+                <div class="bento-metric-title">Memori</div>
                 <div class="bento-metric-pct">${memPct !== null ? `${Math.round(memPct)}%` : "--"}</div>
               </div>
+              ${memSub ? `<div class="bento-metric-sub">${_esc(memSub)}</div>` : ""}
               ${_m3ProgressBarHtml(memPct ?? 0, memTone, false)}
             </div>
-            <div class="bento-metric-card ${stCardCls}">
-              <div class="bento-metric-head">
-                <div>
-                  <div class="bento-metric-title">Storage</div>
-                  ${stSub ? `<div class="bento-metric-sub">${_esc(stSub)}</div>` : ""}
-                </div>
+            <div class="bento-metric-card ${stCardCls}" ${data.storageUsage ? `data-action="more-info" data-entity="${_esc(data.storageUsage.entity_id)}"` : ""}>
+              <div class="bento-metric-top">
+                <div class="bento-metric-title">Storage</div>
                 <div class="bento-metric-pct">${stPct !== null ? `${Math.round(stPct)}%` : "--"}</div>
               </div>
+              ${stSub ? `<div class="bento-metric-sub">${_esc(stSub)}</div>` : ""}
               ${_m3ProgressBarHtml(stPct ?? 0, stTone, true)}
             </div>
           </div>
         </div>
-        ${chips.length ? `<div class="hw-chips">${chips.map(([ico, txt]) => `<span class="hw-chip">${_uiIconSvg(ico)} ${_esc(txt)}</span>`).join("")}</div>` : ""}
+        ${chips.length ? `<div class="hw-chips">${chips.map(([ico, txt, eid]) => `<span class="hw-chip" ${eid ? `data-action="more-info" data-entity="${_esc(eid)}"` : ""}>${_uiIconSvg(ico)} ${_esc(txt)}</span>`).join("")}</div>` : ""}
       `;
     });
   }
@@ -2469,11 +2647,18 @@ class HomeAssistantSelfCard extends HTMLElement {
     this._recordTraffic(downVal, upVal, downTs, upTs);
 
     const rawIfaces = data.netDownload && data.netDownload.attributes && data.netDownload.attributes.interfaces;
-    const ifaces = (Array.isArray(rawIfaces) && rawIfaces.length ? rawIfaces.join(", ") : "LAN");
+    const ifaceList = Array.isArray(rawIfaces) ? rawIfaces.filter(Boolean) : [];
+    const ifacesFull = ifaceList.length ? ifaceList.join(", ") : "LAN";
+    const ifaceShort = ifaceList.length > 1
+      ? `${ifaceList[0]} (+${ifaceList.length - 1})`
+      : ifacesFull;
     const evtRate = data.eventRate ? _num(data.eventRate.state) : null;
-    const metaText = evtRate !== null ? `${ifaces} • ${Math.round(evtRate)} evt/mnt` : ifaces;
+    const metaText = evtRate !== null ? `${ifaceShort} • ${Math.round(evtRate)} evt/mnt` : ifaceShort;
     const metaEl = this.shadowRoot.getElementById("net-iface-meta");
-    if (metaEl && metaEl.textContent !== metaText) metaEl.textContent = metaText;
+    if (metaEl) {
+      if (metaEl.textContent !== metaText) metaEl.textContent = metaText;
+      if (metaEl.title !== ifacesFull) metaEl.title = ifacesFull;
+    }
 
     const netStyle = NETWORK_STYLES[this._config.network_style] ? this._config.network_style : "fiber";
     const speedMode = NETWORK_SPEED_MODES[this._config.network_speed_mode] ? this._config.network_speed_mode : "realtime";
@@ -2484,20 +2669,22 @@ class HomeAssistantSelfCard extends HTMLElement {
       } else {
         bridgeSlot.classList.remove("hidden");
         this._setSectionHtml("net-bridge-slot", "netBridge", netStyle, () => _networkBridgeHtml(netStyle));
-        this._syncNetworkBridgeMotion(bridgeSlot, netStyle, speedMode, downVal, upVal, ifaces);
+        this._syncNetworkBridgeMotion(bridgeSlot, netStyle, speedMode, downVal, upVal, ifacesFull);
       }
     }
 
     const fp = `${downVal}|${upVal}|${this._downHistory.join(",")}|${this._upHistory.join(",")}`;
     this._setSectionHtml("sec-network", "network", fp, () => `
-      <div class="flow-card down">
-        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("down")} Download</span><span class="flow-peak">Maks ${this._peakDown.toFixed(1)}</span></div>
-        <div class="flow-val">${downVal !== null ? downVal.toFixed(2) : "--"}<span class="flow-unit">Mbit/s</span></div>
+      <div class="flow-card down" ${data.netDownload ? `data-action="more-info" data-entity="${_esc(data.netDownload.entity_id)}"` : ""}>
+        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("down")} Download</span></div>
+        <div class="flow-val">${downVal !== null ? downVal.toFixed(2) : "--"}<span class="flow-unit">Mbps</span></div>
+        <div class="flow-peak">Maks ${this._peakDown.toFixed(1)} Mbps</div>
         ${_smoothSparkSvg(this._downHistory, "var(--md-sys-color-primary)", "haDownGrad")}
       </div>
-      <div class="flow-card up">
-        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("up")} Upload</span><span class="flow-peak">Maks ${this._peakUp.toFixed(1)}</span></div>
-        <div class="flow-val">${upVal !== null ? upVal.toFixed(2) : "--"}<span class="flow-unit">Mbit/s</span></div>
+      <div class="flow-card up" ${data.netUpload ? `data-action="more-info" data-entity="${_esc(data.netUpload.entity_id)}"` : ""}>
+        <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("up")} Upload</span></div>
+        <div class="flow-val">${upVal !== null ? upVal.toFixed(2) : "--"}<span class="flow-unit">Mbps</span></div>
+        <div class="flow-peak">Maks ${this._peakUp.toFixed(1)} Mbps</div>
         ${_smoothSparkSvg(this._upHistory, "var(--md-sys-color-tertiary)", "haUpGrad")}
       </div>
     `);
@@ -2579,19 +2766,20 @@ class HomeAssistantSelfCard extends HTMLElement {
     const autoTotal = _num(autoAttrs.total, (autoAttrs.automations || []).length) || 0;
     const intLoaded = _num(data.integrationsLoaded && data.integrationsLoaded.state, _num(intAttrs.loaded, 0)) || 0;
     const intTotal = _num(intAttrs.total, (intAttrs.integrations || []).length) || 0;
+    const intError = _num(intAttrs.error, 0) || 0;
     const unavail = _num(data.entitiesUnavailable && data.entitiesUnavailable.state, _num(entAttrs.unavailable, 0)) || 0;
     const updates = _num(data.updatesPending && data.updatesPending.state, 0) || 0;
 
-    const fp = `${autoOn}|${autoTotal}|${intLoaded}|${intTotal}|${unavail}|${updates}`;
+    const fp = `${autoOn}|${autoTotal}|${intLoaded}|${intTotal}|${intError}|${unavail}|${updates}`;
     this._setSectionHtml("sec-stats", "stats", fp, () => `
       <div class="stat-grid">
         <div class="stat-tile" data-action="jump-autos" data-filter="all">
           <div class="stat-num">${autoOn}/${autoTotal}</div>
           <div class="stat-lbl">Otomasi Aktif</div>
         </div>
-        <div class="stat-tile" data-action="jump-autos" data-filter="integrations">
+        <div class="stat-tile ${intError > 0 ? "has-error" : ""}" data-action="jump-autos" data-filter="integrations">
           <div class="stat-num">${intLoaded}/${intTotal}</div>
-          <div class="stat-lbl">Integrasi</div>
+          <div class="stat-lbl">${intError > 0 ? `Integrasi (${intError} Err)` : "Integrasi"}</div>
         </div>
         <div class="stat-tile ${unavail > 0 ? "has-update" : ""}" data-action="jump-tab" data-tab="storage">
           <div class="stat-num">${unavail}</div>
@@ -2652,17 +2840,33 @@ class HomeAssistantSelfCard extends HTMLElement {
     if (this._autoFilter === "integrations") {
       const intAttrs = (data.integrationsLoaded && data.integrationsLoaded.attributes) || {};
       const rawInts = Array.isArray(intAttrs.integrations) ? intAttrs.integrations : [];
-      const filtered = rawInts.filter((item) => {
+      const sortedInts = [...rawInts].sort((a, b) => {
+        const aFail = a.state && a.state !== "loaded" ? 0 : 1;
+        const bFail = b.state && b.state !== "loaded" ? 0 : 1;
+        if (aFail !== bFail) return aFail - bFail;
+        const aCustom = a.is_custom ? 0 : 1;
+        const bCustom = b.is_custom ? 0 : 1;
+        if (aCustom !== bCustom) return aCustom - bCustom;
+        return String(a.title || a.domain || "").localeCompare(String(b.title || b.domain || ""));
+      });
+      const failedItems = sortedInts.filter((i) => i.state && i.state !== "loaded");
+      const filtered = sortedInts.filter((item) => {
         if (!q) return true;
         return `${item.title || ""} ${item.domain || ""} ${item.state || ""}`.toLowerCase().includes(q);
       });
       const shown = filtered.slice(0, maxItems);
       if (countLbl) countLbl.textContent = `${shown.length} / ${filtered.length} integrasi`;
 
-      const fp = `int|${JSON.stringify(shown)}|${q}|${this._expandedItemId}`;
+      const fp = `int|${JSON.stringify(shown)}|${failedItems.length}|${q}|${this._expandedItemId}`;
       this._setSectionHtml("sec-autos", "autosList", fp, () => {
-        if (!shown.length) return `<div class="empty-msg">Tidak ada integrasi yang cocok dengan pencarian.</div>`;
-        return shown.map((item) => {
+        const errBarHtml = (!q && failedItems.length > 0) ? `
+          <div class="int-err-bar">
+            <span>${_uiIconSvg("warning")} <strong>${failedItems.length} integrasi</strong> bermasalah</span>
+            <button class="mini-btn err" data-action="reload-failed">${_uiIconSvg("refresh")} Reload Semua</button>
+          </div>
+        ` : "";
+        if (!shown.length) return `${errBarHtml}<div class="empty-msg">Tidak ada integrasi yang cocok dengan pencarian.</div>`;
+        return errBarHtml + shown.map((item) => {
           const ok = item.state === "loaded";
           const expanded = this._expandedItemId === item.entry_id;
           return `
@@ -2683,7 +2887,7 @@ class HomeAssistantSelfCard extends HTMLElement {
                 </div>
                 <div class="app-actions">
                   <button class="mini-btn tonal" data-action="reload-integration" data-entry-id="${_esc(item.entry_id)}" title="Reload Integrasi">
-                    ${_uiIconSvg("refresh")} Reload
+                    ${_uiIconSvg("refresh")}<span class="btn-lbl">Reload</span>
                   </button>
                 </div>
               </div>
@@ -2794,7 +2998,7 @@ class HomeAssistantSelfCard extends HTMLElement {
               </div>
               <div class="app-actions">
                 <button class="mini-btn tonal" data-action="trigger-automation" data-entity="${_esc(auto.entity_id)}" title="Jalankan Otomasi Sekarang">
-                  ${_uiIconSvg("play")} Jalankan
+                  ${_uiIconSvg("play")}<span class="btn-lbl">Jalankan</span>
                 </button>
                 ${_m3SwitchHtml(enabled, `data-action="toggle-automation" data-entity="${_esc(auto.entity_id)}" data-switch-entity="${_esc(swEntity)}" data-enabled="${enabled ? "1" : "0"}" aria-label="Toggle ${_esc(auto.name || auto.entity_id)}"`)}
               </div>
@@ -2981,7 +3185,7 @@ class HomeAssistantSelfCard extends HTMLElement {
           <div class="section-title"><span>Pembaruan Tersedia</span><span class="section-meta">${updatesList.length} Update</span></div>
           <div class="m3-seg-list">
             ${updatesList.slice(0, 8).map((u) => `
-              <div class="m3-seg-item kv-seg">
+              <div class="m3-seg-item kv-seg" data-action="more-info" data-entity="${_esc(u.entity_id)}">
                 <div>
                   <strong>${_esc(u.title)}</strong>
                   <div class="kv-sub">${_esc(u.installed || "-")} → ${_esc(u.latest || "-")}</div>
@@ -3058,6 +3262,15 @@ class HomeAssistantSelfCard extends HTMLElement {
     `);
   }
 
+  _openMoreInfo(entityId) {
+    if (!entityId) return;
+    this.dispatchEvent(new CustomEvent("hass-more-info", {
+      detail: { entityId },
+      bubbles: true,
+      composed: true,
+    }));
+  }
+
   _callService(domain, service, data) {
     if (this._hass && typeof this._hass.callService === "function") {
       this._hass.callService(domain, service, data);
@@ -3071,6 +3284,13 @@ class HomeAssistantSelfCard extends HTMLElement {
     const data = this._discovered || PREVIEW_STATES;
     const eid = this._entryId();
     const basePayload = eid && eid !== "preview" ? { entry_id: eid } : {};
+
+    if (action === "more-info" && target.dataset.entity) {
+      if (!data._isPreview) {
+        this._openMoreInfo(target.dataset.entity);
+      }
+      return;
+    }
 
     if (action === "tab" && target.dataset.tab) {
       this._activeTab = target.dataset.tab;
@@ -3224,6 +3444,21 @@ class HomeAssistantSelfCard extends HTMLElement {
     if (action === "reload-integration" && target.dataset.entryId) {
       this._callService(DOMAIN, "reload_integration", { ...basePayload, target_entry_id: target.dataset.entryId });
       this._showToast("Memuat ulang integrasi...");
+      return;
+    }
+
+    if (action === "reload-failed") {
+      if (data.reloadFailedButton) {
+        this._callService("button", "press", { entity_id: data.reloadFailedButton.entity_id });
+      } else {
+        const intAttrs = (data.integrationsLoaded && data.integrationsLoaded.attributes) || {};
+        const rawInts = Array.isArray(intAttrs.integrations) ? intAttrs.integrations : [];
+        const failed = rawInts.filter((i) => i.state && i.state !== "loaded" && i.entry_id);
+        for (const item of failed.slice(0, 8)) {
+          this._callService(DOMAIN, "reload_integration", { ...basePayload, target_entry_id: item.entry_id });
+        }
+      }
+      this._showToast("Memuat ulang integrasi yang bermasalah...");
       return;
     }
 

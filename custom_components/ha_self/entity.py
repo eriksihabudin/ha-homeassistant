@@ -1,6 +1,8 @@
 """Shared entity base class and DeviceInfo helpers for Home Assistant Self."""
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -45,10 +47,40 @@ class HASelfDeviceEntity(CoordinatorEntity[HASelfCoordinator]):
 
     _attr_has_entity_name = True
 
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Ensure every ha_self entity exposes integration metadata in state attributes."""
+        super().__init_subclass__(**kwargs)
+        prop = cls.__dict__.get("extra_state_attributes")
+        if (
+            isinstance(prop, property)
+            and prop.fget is not None
+            and not getattr(prop.fget, "_ha_self_wrapped", False)
+        ):
+            orig_fget = prop.fget
+
+            def _wrapped_extra_state_attributes(self_ent: HASelfDeviceEntity) -> dict[str, Any]:
+                attrs = dict(orig_fget(self_ent) or {})
+                attrs.setdefault("integration", DOMAIN)
+                if hasattr(self_ent, "entry"):
+                    attrs.setdefault("ha_self_entry_id", self_ent.entry.entry_id)
+                return attrs
+
+            _wrapped_extra_state_attributes._ha_self_wrapped = True  # type: ignore[attr-defined]
+            cls.extra_state_attributes = property(_wrapped_extra_state_attributes)  # type: ignore[assignment]
+
     def __init__(self, coordinator: HASelfCoordinator, entry: ConfigEntry, suffix: str) -> None:
         super().__init__(coordinator)
         self.entry = entry
         self._attr_unique_id = f"{entry.entry_id}_{suffix}"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Include common integration metadata alongside class-level attributes."""
+        attrs = dict(getattr(self, "_attr_extra_state_attributes", None) or {})
+        attrs.setdefault("integration", DOMAIN)
+        if hasattr(self, "entry"):
+            attrs.setdefault("ha_self_entry_id", self.entry.entry_id)
+        return attrs
 
     @property
     def device_info(self) -> DeviceInfo:

@@ -209,6 +209,14 @@ class TestEntitiesConfigFlowAndDiagnostics(unittest.IsolatedAsyncioTestCase):
         self.assertIn("System: Reboot Host", btn_names)
         self.assertIn("Maintenance: Create Backup", btn_names)
 
+        # Verify universal integration & ha_self_entry_id metadata for entity discovery
+        self.assertEqual(sensors[0].extra_state_attributes["integration"], DOMAIN)
+        self.assertEqual(sensors[0].extra_state_attributes["ha_self_entry_id"], "ha_e1")
+        self.assertEqual(bsensors[0].extra_state_attributes["integration"], DOMAIN)
+        self.assertEqual(switches[0].extra_state_attributes["integration"], DOMAIN)
+        self.assertEqual(buttons[0].extra_state_attributes["integration"], DOMAIN)
+        self.assertEqual(buttons[0].extra_state_attributes["entity_role"], "refresh")
+
     async def test_config_flow_and_diagnostics_redaction(self) -> None:
         hass = HomeAssistant()
         flow = HASelfConfigFlow()

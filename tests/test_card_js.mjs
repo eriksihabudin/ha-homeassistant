@@ -380,5 +380,98 @@ card.setConfig({ type: "custom:homeassistant-card", network_style: "none" });
 card.hass = mockHass;
 assert.equal(bridgeSlot.classList.contains("hidden"), true);
 
+// 4. Real-world discovery: hass.entities without `platform` field & entity_ids without "ha_self"
+const realWorldHass = {
+  themes: { darkMode: true },
+  devices: {
+    devReal: { id: "devReal", identifiers: [["ha_self", "entry_real"]], name: "Rumah Pintar (Local)", model: "Home Assistant OS" },
+  },
+  entities: {
+    "sensor.rumah_pintar_local_info_system": { entity_id: "sensor.rumah_pintar_local_info_system", device_id: "devReal" },
+    "sensor.rumah_pintar_local_cpu_usage": { entity_id: "sensor.rumah_pintar_local_cpu_usage", device_id: "devReal" },
+    "sensor.rumah_pintar_local_memory_usage": { entity_id: "sensor.rumah_pintar_local_memory_usage", device_id: "devReal" },
+    "sensor.rumah_pintar_local_integrations_loaded": { entity_id: "sensor.rumah_pintar_local_integrations_loaded", device_id: "devReal" },
+    "button.rumah_pintar_local_quick_reload_failed_integrations": { entity_id: "button.rumah_pintar_local_quick_reload_failed_integrations", device_id: "devReal" },
+  },
+  states: {
+    "sensor.rumah_pintar_local_info_system": {
+      entity_id: "sensor.rumah_pintar_local_info_system",
+      state: "Home Assistant OS",
+      attributes: { entity_role: "system_info", entry_id: "entry_real", location_name: "Rumah Pintar", core_version: "2026.12.2", installation_type: "Home Assistant OS" },
+    },
+    "sensor.rumah_pintar_local_cpu_usage": {
+      entity_id: "sensor.rumah_pintar_local_cpu_usage",
+      state: "32.2",
+      attributes: { entity_role: "cpu_usage", cores: 8, load_1m: 1.42 },
+    },
+    "sensor.rumah_pintar_local_memory_usage": {
+      entity_id: "sensor.rumah_pintar_local_memory_usage",
+      state: "60.7",
+      attributes: { entity_role: "memory_usage", used_gb: 9.42, total_gb: 15.51, core_rss_mb: 711.7 },
+    },
+    "sensor.rumah_pintar_local_integrations_loaded": {
+      entity_id: "sensor.rumah_pintar_local_integrations_loaded",
+      state: "1",
+      attributes: {
+        entity_role: "integrations_loaded",
+        total: 2,
+        loaded: 1,
+        error: 1,
+        integrations: [
+          { entry_id: "ok_1", domain: "mqtt", title: "Alpha MQTT", state: "loaded", is_custom: false },
+          { entry_id: "err_1", domain: "zha", title: "ZHA Zigbee", state: "setup_error", is_custom: false },
+        ],
+      },
+    },
+    "button.rumah_pintar_local_quick_reload_failed_integrations": {
+      entity_id: "button.rumah_pintar_local_quick_reload_failed_integrations",
+      state: "unknown",
+      attributes: { entity_role: "reload_failed" },
+    },
+  },
+  callService(domain, service, data) {
+    serviceCalls.push({ domain, service, data });
+  },
+};
+
+const realCard = new HASelfCard();
+const dispatchedEvents = [];
+realCard.dispatchEvent = (ev) => {
+  dispatchedEvents.push(ev);
+  return true;
+};
+realCard.setConfig({ type: "custom:homeassistant-card" });
+realCard.hass = realWorldHass;
+assert.equal(realCard._discovered._isPreview, false);
+assert.ok(realCard.shadowRoot.getElementById("sec-resources").innerHTML.includes("32%"));
+assert.ok(realCard.shadowRoot.getElementById("sec-resources").innerHTML.includes("61%"));
+assert.ok(!realCard.shadowRoot.getElementById("sec-header").innerHTML.includes("Mode Pratinjau"));
+assert.ok(realCard.shadowRoot.getElementById("sec-stats").innerHTML.includes("Integrasi (1 Err)"));
+
+// Verify failed integrations sort first & reload-failed triggers bulk reload button
+realCard._handleClick({ target: { closest: () => ({ dataset: { action: "jump-autos", filter: "integrations" } }) } });
+const autosHtml = realCard.shadowRoot.getElementById("sec-autos").innerHTML;
+assert.ok(autosHtml.indexOf("ZHA Zigbee") < autosHtml.indexOf("Alpha MQTT"));
+realCard._handleClick({ target: { closest: () => ({ dataset: { action: "reload-failed" } }) } });
+assert.equal(serviceCalls.pop().data.entity_id, "button.rumah_pintar_local_quick_reload_failed_integrations");
+
+// Verify hass-more-info dispatch
+realCard._handleClick({ target: { closest: () => ({ dataset: { action: "more-info", entity: "sensor.rumah_pintar_local_cpu_usage" } }) } });
+assert.equal(dispatchedEvents.pop().detail.entityId, "sensor.rumah_pintar_local_cpu_usage");
+
+// 5. Fallback when hass.entities is completely empty (both attribute-based & v1.0.0 prefix-based)
+const legacyStatesOnlyHass = {
+  devices: {},
+  entities: {},
+  states: realWorldHass.states,
+};
+const legacyCard = new HASelfCard();
+legacyCard.setConfig({ type: "custom:homeassistant-card" });
+legacyCard.hass = legacyStatesOnlyHass;
+assert.equal(legacyCard._discovered._isPreview, false);
+assert.equal(legacyCard._discovered.cpuUsage.entity_id, "sensor.rumah_pintar_local_cpu_usage");
+
+realCard.disconnectedCallback();
+legacyCard.disconnectedCallback();
 card.disconnectedCallback();
 console.log("ALL HOME ASSISTANT SELF CARD JS TESTS PASSED");
