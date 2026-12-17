@@ -5,7 +5,7 @@
 # Home Assistant Self — Integrasi & Command Center Card
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-1.0.1-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-homeassistant)
+[![Version](https://img.shields.io/badge/Version-1.1.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-homeassistant)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*zero external dependencies*) untuk memantau dan mengelola **Home Assistant itu sendiri langsung dari dalam Home Assistant** — mendukung mode **Local Self-Monitor (1-klik tanpa password/token)** pada instance yang sedang berjalan maupun mode **Remote REST API** untuk memantau server Home Assistant lain di jaringan Anda.
@@ -39,7 +39,7 @@ Integrasi **100% lokal** (*zero external dependencies*) untuk memantau dan menge
 
 ---
 
-## 🧩 Struktur & Kategori Entitas Home Assistant (`v1.0.1`)
+## 🧩 Struktur & Kategori Entitas Home Assistant (`v1.1.0`)
 
 Domain integrasi menggunakan **`ha_self`** (tidak menimpa domain bawaan `homeassistant`). Entitas opsional (seperti `CPU: Temperature` dan `Add-ons: Running` / kontrol Add-on) hanya dibuat otomatis apabila tersedia di host agar dashboard bersih tanpa entitas `Unknown`.
 
@@ -85,22 +85,21 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install/update dan restart Home Assistant, lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Home Assistant Command Center Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ha_self/homeassistant-card.js?v=1.0.1` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ha_self/homeassistant-card.js?v=1.1.0` dengan tipe `module`.
 
-### Fitur Utama Card (`v1.0.1` — Material Design 3 Expressive)
-- **Harmoni Tema Home Assistant & 8 Preset Warna:** Hierarki netral *Surface Container* M3 dengan 8 pilihan **Tema Warna** (`Auto (HA)`, `HA Sky Blue`, `ZimaOS Blue`, `Teal Ocean`, `Violet`, `Warm Amber`, `Rose Coral`, `Monochrome`) serta **Mode Tema** (`Otomatis`, `Gelap`, `Terang`).
+### Fitur Utama Card (`v1.1.0` — Modular M3 Expressive Architecture)
+- **Card Modular per Bagian (`card_mode`) & Drag-and-Drop Dashboard:** Selain mode **Lengkap**, setiap bagian kini dapat dipasang sebagai **mini-card terpisah** (`header`, `resources`, `network`, `bays`, `stats`, `automations`, `storage`, `system`) lengkap dengan ukuran grid adaptif sehingga bebas diseret dan dipindah-pindahkan (*drag & drop*) pada Grid/Sections Dashboard Home Assistant.
+- **Drag & Drop Urutan Bagian & Chip Header + Kontrol Tampil/Sembunyi Penuh:** Atur ulang susunan **4 bagian Ringkasan** (`section_order` lewat *drag & drop* maupun tombol `↑`/`↓`) serta pilih & urutkan hingga **19 Chip Info Header** (`header_items`), dilengkapi sakelar tampil/sembunyi untuk **setiap elemen** (`show_header`, `show_header_status`, `show_header_icon`, `show_header_banners`, `show_resources`, `show_network`, `show_storage`, `show_stats`, `show_automations`, `show_storage_tab`, `show_system_tab`).
+- **Klik Kartu & Chip → Grafik & Riwayat HA (`hass-more-info`):** Ketuk **CPU**, **Memori**, **Storage**, **Download**, **Upload**, chip metrik, chip header, modul **Slot Sistem** (`Detail HA`), item **Otomasi** (`Detail & Trace`), atau item **Update** untuk membuka dialog riwayat & kontrol bawaan Home Assistant; ketuk chip **Hostname** untuk menyalin cepat.
+- **Harmoni Tema Home Assistant & 8 Preset Warna:** Hierarki netral *Surface Container* M3 dengan 8 pilihan **Tema Warna** (`Auto (HA)`, `HA Sky Blue`, `ZimaOS Blue`, `Teal Ocean`, `Violet`, `Warm Amber`, `Rose Coral`, `Monochrome`) serta **Mode Tema** (`Otomatis`, `Gelap`, `Terang`) dan CSS *Container Queries* responsif di semua lebar kolom.
 - **6 Gaya Network Flow Bridge & Animasi Real-Time:** Pemilih visual `network_style` (**Fiber-Optic**, **Ethernet**, **Spectrum**, **Rail + Pill**, **Wavy M3**, atau **Sembunyikan**) serta `network_speed_mode` (**Realtime** via Web Animations `playbackRate`, **Konstan**, atau **Statis**) lengkap dengan grafik sparkline & laju `evt/mnt`.
-- **Editorial Hero Banner & M3 Navigation Bar:** Kartu hero bertingkat dengan status *eyebrow pill*, emblem rumah pintar *12-lobed scalloped cookie*, banner update *clickable*, serta bilah **Material 3 Navigation Bar** dengan indikator pill memantul (*spring physics*).
-- **Asymmetric Compute Bento & Wavy Progress Indicators:** **Wavy Circular Progress Ring** pada CPU serta **Flat & Wavy Linear Progress** berjeda dengan *stop dot* pada Memori & Storage.
-- **Shape-Shifting System Bays (`clover4` / `squircle` → `cookie12`):** 4 modul interaktif (**Storage**, **Recorder**, **Integrasi**, **Backup**) yang membuka **Module Inspector** detail.
-- **Tab Otomasi, Integrasi & Add-on:** Pencarian pill `44px`, filter ber-centang dinamis, **M3 Segmented List**, tombol 1-tap **Jalankan** / **Reload**, dan switch `@material/web` (`52×32px`) bertangani centang elastis.
-- **Tab Storage, DB & Log:** Pantau partisi disk, ukuran `home-assistant_v2.db` (+ 1-tap **Purge & Repack**), daftar backup (+ **Buat Backup**), daftar entitas `unavailable`, serta ringkasan log error tersensor.
-- **Filled Material 3 Visual Card Editor:** Editor visual dengan stabilitas fokus ketikan dan live preview langsung di pemilih card HA.
+- **Filled M3 Visual Editor Bebas Scroll-Jump:** Mendukung pengetikan stabil dan menjaga posisi gulir dialog Home Assistant saat mengatur switch, chip, maupun posisi bagian.
 
 ### Opsi Konfigurasi YAML Card
 ```yaml
 type: custom:homeassistant-card
 title: Rumah Pintar
+card_mode: full
 color_theme: ha_blue
 theme_mode: auto
 network_style: fiber
@@ -108,10 +107,26 @@ network_speed_mode: realtime
 layout: tabbed
 default_tab: overview
 animations: true
+show_header: true
+show_header_status: true
+show_header_icon: true
+show_header_banners: true
+header_items:
+  - install_type
+  - core_version
+  - uptime
+section_order:
+  - resources
+  - network
+  - bays
+  - stats
 show_resources: true
 show_network: true
 show_storage: true
+show_stats: true
 show_automations: true
+show_storage_tab: true
+show_system_tab: true
 compact: false
 max_items: 12
 ```
@@ -120,17 +135,27 @@ max_items: 12
 | :--- | :--- | :--- |
 | `title` | *otomatis* | Judul header card (kosongkan untuk memakai nama instance HA). |
 | `device_id` | *otomatis* | ID perangkat Home Assistant Self di HA (opsional jika hanya ada 1 instance). |
+| `card_mode` | `full` | Tampilkan card penuh (`full`) atau **mini-card modular** (`header`, `resources`, `network`, `bays`, `stats`, `automations`, `storage`, `system`). |
 | `color_theme` | `auto` | Preset aksen warna: `auto`, `ha_blue`, `zimaos`, `teal`, `violet`, `amber`, `rose`, `monochrome`. |
 | `theme_mode` | `auto` | Mode terang/gelap: `auto`, `dark`, atau `light`. |
 | `network_style` | `fiber` | Gaya bridge trafik jaringan: `fiber`, `ethernet`, `spectrum`, `rail`, `wavy`, atau `none`. |
 | `network_speed_mode` | `realtime` | Kecepatan animasi trafik: `realtime`, `constant`, atau `off`. |
-| `layout` | `tabbed` | `tabbed` (4 tab rapi) atau `stacked` (semua panel terbuka). |
+| `layout` | `tabbed` | `tabbed` (tab rapi) atau `stacked` (semua panel terbuka). |
 | `default_tab` | `overview` | Tab awal: `overview`, `automations`, `storage`, atau `system`. |
 | `animations` | `true` | Aktifkan animasi aliran jaringan, emblem cookie, dan transisi spring M3. |
+| `show_header` | `true` | Tampilkan atau sembunyikan banner hero header HA. |
+| `show_header_status` | `true` | Tampilkan pill status `Running` / `Safe Mode` / `Offline`. |
+| `show_header_icon` | `true` | Tampilkan emblem animasi ikon Home Assistant. |
+| `show_header_banners` | `true` | Tampilkan banner alert Update / Integrasi Bermasalah di header. |
+| `header_items` | `[install_type, core_version, uptime]` | Daftar & urutan chip info header: `install_type`, `core_version`, `uptime`, `host_uptime`, `os_version`, `python`, `hostname`, `cpu`, `cpu_temp`, `memory`, `storage`, `db_size`, `traffic`, `events`, `entities`, `integrations`, `updates`, `backups`, `logs`. |
+| `section_order` | `[resources, network, bays, stats]` | Urutan tampil bagian Ringkasan (ubah lewat *drag & drop* atau `↑`/`↓` di Visual Editor). |
 | `show_resources` | `true` | Tampilkan gauge CPU, Memori, dan Storage. |
 | `show_network` | `true` | Tampilkan grafik sparkline Download/Upload & bridge jaringan. |
-| `show_storage` | `true` | Tampilkan modul Slot Sistem interaktif di tab Ringkasan. |
-| `show_automations` | `true` | Tampilkan daftar & kontrol Otomasi, Integrasi, dan Add-on. |
+| `show_storage` | `true` | Tampilkan modul Slot Sistem HA interaktif di tab Ringkasan. |
+| `show_stats` | `true` | Tampilkan 4 tile statistik ringkasan cepat. |
+| `show_automations` | `true` | Tampilkan tab Otomasi, Integrasi, dan Add-on. |
+| `show_storage_tab` | `true` | Tampilkan tab Storage, Recorder DB, Backup, dan System Log. |
+| `show_system_tab` | `true` | Tampilkan tab Informasi Runtime, Auto-Heal, Update & Aksi. |
 | `compact` | `false` | Mode tampilan lebih ringkas. |
 | `max_items` | `12` | Jumlah maksimum item yang ditampilkan di tab Otomasi. |
 

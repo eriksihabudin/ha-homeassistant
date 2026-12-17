@@ -6,6 +6,7 @@ views:
     cards:
       - type: custom:homeassistant-card
         title: Rumah Pintar
+        card_mode: full
         color_theme: ha_blue
         theme_mode: auto
         network_style: fiber
@@ -13,12 +14,31 @@ views:
         layout: tabbed
         default_tab: overview
         animations: true
+        header_items:
+          - install_type
+          - core_version
+          - uptime
+        section_order:
+          - resources
+          - network
+          - bays
+          - stats
         show_resources: true
         show_network: true
         show_storage: true
+        show_stats: true
         show_automations: true
         compact: false
         max_items: 12
+
+      # Contoh Modular Card (bebas drag-and-drop & atur ukuran di HA Sections/Grid):
+      # - type: custom:homeassistant-card
+      #   card_mode: header
+      #   header_items: [install_type, core_version, uptime, cpu, memory]
+      # - type: custom:homeassistant-card
+      #   card_mode: resources
+      # - type: custom:homeassistant-card
+      #   card_mode: network
 
       - type: history-graph
         title: Riwayat Performa Core & Traffic (6 Jam Terakhir)

@@ -14,6 +14,7 @@ class FakeElement {
       setProperty: (k, v) => {
         this.style[k] = v;
       },
+      getPropertyValue: (k) => (this.style[k] !== undefined ? String(this.style[k]) : ""),
     };
     this.children = [];
     this.parentElement = null;
@@ -471,6 +472,188 @@ legacyCard.hass = legacyStatesOnlyHass;
 assert.equal(legacyCard._discovered._isPreview, false);
 assert.equal(legacyCard._discovered.cpuUsage.entity_id, "sensor.rumah_pintar_local_cpu_usage");
 
+// 6. v1.1.0 Modular Card Modes, Drag & Drop Layout/Header Reorder, More-Info & Scroll-Jump Fixes
+const modEditor = HASelfCard.getConfigElement();
+const modEdChanges = [];
+modEditor.addEventListener("config-changed", (ev) => modEdChanges.push(ev.detail.config));
+modEditor.setConfig(stubCfg);
+modEditor.hass = mockHass;
+
+const edModeSel = modEditor.shadowRoot.getElementById("ed-card-mode");
+assert.ok(edModeSel);
+edModeSel.value = "network";
+edModeSel.dispatchEvent({ type: "change", target: edModeSel });
+assert.equal(modEdChanges.at(-1).card_mode, "network");
+assert.equal(modEditor.shadowRoot.getElementById("ed-mod-hint").classList.contains("hidden"), false);
+
+edModeSel.value = "full";
+edModeSel.dispatchEvent({ type: "change", target: edModeSel });
+assert.equal(modEdChanges.at(-1).card_mode, "full");
+assert.equal(modEditor.shadowRoot.getElementById("ed-mod-hint").classList.contains("hidden"), true);
+
+// Section arrow reorder & Drag & Drop reorder
+const upNetBtn = modEditor.shadowRoot.getElementById("sec-up-network");
+assert.ok(upNetBtn);
+upNetBtn.dispatchEvent({ type: "click" });
+assert.deepEqual(modEdChanges.at(-1).section_order, ["network", "resources", "bays", "stats"]);
+
+const resRow = modEditor.shadowRoot.getElementById("sec-row-resources");
+const statsRow = modEditor.shadowRoot.getElementById("sec-row-stats");
+resRow.dispatchEvent({ type: "dragstart", dataTransfer: { setData() {} } });
+statsRow.dispatchEvent({ type: "drop", preventDefault() {} });
+assert.deepEqual(modEdChanges.at(-1).section_order, ["network", "bays", "stats", "resources"]);
+
+// Header chip toggle & Drag & Drop reorder
+modEditor.setConfig({ ...modEdChanges.at(-1), header_items: ["install_type", "core_version", "uptime"] });
+const chipCpu = modEditor.shadowRoot.getElementById("hdr-chip-cpu");
+const chipHost = modEditor.shadowRoot.getElementById("hdr-chip-hostname");
+chipCpu.dispatchEvent({ type: "click" });
+chipHost.dispatchEvent({ type: "click" });
+assert.deepEqual(modEdChanges.at(-1).header_items, ["install_type", "core_version", "uptime", "cpu", "hostname"]);
+chipHost.dispatchEvent({ type: "dragstart", dataTransfer: { setData() {} } });
+modEditor.shadowRoot.getElementById("hdr-chip-install_type").dispatchEvent({ type: "drop", preventDefault() {} });
+assert.deepEqual(modEdChanges.at(-1).header_items, ["hostname", "install_type", "core_version", "uptime", "cpu"]);
+
+// Custom header items + header element toggles + section order CSS on Card
+const modCard = new HASelfCard();
+const modMoreEvents = [];
+modCard.addEventListener("hass-more-info", (ev) => modMoreEvents.push(ev.detail.entityId));
+modCard.setConfig({
+  type: "custom:homeassistant-card",
+  header_items: ["hostname", "cpu", "memory", "storage", "db_size", "events", "entities", "integrations", "updates"],
+  section_order: ["stats", "bays", "network", "resources"],
+});
+modCard.hass = {
+  ...mockHass,
+  states: {
+    ...mockHass.states,
+    "sensor.ha_info": {
+      ...mockHass.states["sensor.ha_info"],
+      attributes: {
+        ...mockHass.states["sensor.ha_info"].attributes,
+        core_version: "2026.12.2",
+        os_version: "18.4",
+      },
+    },
+    "sensor.ha_backups": { entity_id: "sensor.ha_backups", state: "5", attributes: { entity_role: "backups_total" } },
+    "sensor.ha_logs": { entity_id: "sensor.ha_logs", state: "2", attributes: { entity_role: "log_issues", errors: 0, warnings: 2 } },
+  },
+};
+const modSr = modCard.shadowRoot;
+const hdrHtmlMod = modSr.getElementById("sec-header").innerHTML;
+assert.ok(hdrHtmlMod.includes("homeassistant"));
+assert.ok(hdrHtmlMod.includes("CPU 24%"));
+assert.ok(hdrHtmlMod.includes("RAM 48%"));
+assert.ok(hdrHtmlMod.includes("Disk 32%"));
+assert.ok(hdrHtmlMod.includes("DB 420 MB"));
+assert.ok(hdrHtmlMod.includes("88 evt/mnt"));
+assert.ok(hdrHtmlMod.includes("320 Entitas"));
+assert.ok(hdrHtmlMod.includes("2/2 Integrasi"));
+assert.ok(modSr.getElementById("sec-stats").style.getPropertyValue("order") === "0");
+assert.ok(modSr.getElementById("sec-bays").style.getPropertyValue("order") === "1");
+assert.ok(modSr.getElementById("sec-network-wrap").style.getPropertyValue("order") === "2");
+assert.ok(modSr.getElementById("sec-resources").style.getPropertyValue("order") === "3");
+
+// Click hostname chip to copy & click metric cards for hass-more-info
+modCard._handleClick({ target: { closest: () => ({ dataset: { action: "copy-text", value: "homeassistant", label: "Hostname" } }) } });
+assert.ok(modSr.getElementById("sec-toast").innerHTML.includes("Hostname disalin: homeassistant"));
+assert.ok(modSr.getElementById("sec-resources").innerHTML.includes('data-action="more-info" data-entity="sensor.ha_cpu"'));
+assert.ok(modSr.getElementById("sec-resources").innerHTML.includes('data-action="more-info" data-entity="sensor.ha_mem"'));
+assert.ok(modSr.getElementById("sec-network").innerHTML.includes('data-action="more-info" data-entity="sensor.ha_down"'));
+modCard._handleClick({ target: { closest: () => ({ dataset: { action: "more-info", entity: "sensor.ha_down" } }) } });
+assert.equal(modMoreEvents.pop(), "sensor.ha_down");
+
+// Hide header elements cleanly
+modCard.setConfig({
+  type: "custom:homeassistant-card",
+  header_items: [],
+  show_header_status: false,
+  show_header_icon: false,
+  show_header_banners: false,
+});
+const bareHdr = modSr.getElementById("sec-header").innerHTML;
+assert.ok(!bareHdr.includes("hdr-sub"));
+assert.ok(!bareHdr.includes("hero-eyebrow"));
+assert.ok(!bareHdr.includes("ha-cookie-bg"));
+assert.ok(!bareHdr.includes("hero-banners"));
+
+// Standalone modular card mode & adaptive getCardSize / getGridOptions
+modCard.setConfig({ type: "custom:homeassistant-card", card_mode: "network" });
+assert.equal(modSr.getElementById("card-root").classList.contains("is-modular"), true);
+assert.equal(modSr.getElementById("sec-header").classList.contains("hidden"), true);
+assert.equal(modSr.getElementById("tab-bar").classList.contains("hidden"), true);
+assert.equal(modSr.getElementById("sec-network-wrap").classList.contains("hidden"), false);
+assert.equal(modSr.getElementById("sec-resources").classList.contains("hidden"), true);
+assert.equal(modCard.getCardSize(), 4);
+assert.deepEqual(modCard.getGridOptions(), { columns: 6, min_columns: 4, rows: 4, min_rows: 3 });
+
+modCard.setConfig({ type: "custom:homeassistant-card", card_mode: "stats" });
+assert.equal(modSr.getElementById("sec-stats").classList.contains("hidden"), false);
+assert.ok(modSr.getElementById("sec-stats").innerHTML.includes('data-action="more-info" data-entity="sensor.ha_autos"'));
+assert.equal(modCard.getCardSize(), 2);
+
+modCard.setConfig({ type: "custom:homeassistant-card", card_mode: "header", header_items: ["cpu", "integrations"] });
+assert.equal(modSr.getElementById("sec-header").classList.contains("hidden"), false);
+assert.ok(modSr.getElementById("sec-header").innerHTML.includes('data-action="more-info" data-entity="sensor.ha_cpu"'));
+assert.ok(modSr.getElementById("sec-header").innerHTML.includes('data-action="more-info" data-entity="sensor.ha_ints"'));
+
+// Scroll-jump preservation, edge-button focus preservation, and differential setConfig
+const edHtml = modEditor.shadowRoot.innerHTML;
+assert.ok(edHtml.includes("overflow-anchor: none"));
+assert.ok(edHtml.includes("position: relative; overflow: hidden;"));
+assert.ok(edHtml.includes("inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0;"));
+assert.ok(modSr.innerHTML.includes("overflow-anchor: none"));
+
+const scrollEditor = HASelfCard.getConfigElement();
+const scrollHost = { scrollHeight: 1600, clientHeight: 600, scrollTop: 340, parentElement: null };
+scrollEditor.getRootNode = () => ({ host: scrollHost });
+scrollEditor.setConfig({ ...stubCfg, header_items: ["install_type", "core_version"] });
+scrollEditor.addEventListener("config-changed", () => {
+  scrollHost.scrollTop = 1100;
+});
+scrollEditor.shadowRoot.getElementById("hdr-chip-uptime").dispatchEvent({ type: "click" });
+assert.equal(scrollHost.scrollTop, 340);
+
+scrollEditor.setConfig({ ...stubCfg, section_order: ["resources", "network", "bays", "stats"] });
+const upNetScrollBtn = scrollEditor.shadowRoot.getElementById("sec-up-network");
+const dnNetScrollBtn = scrollEditor.shadowRoot.getElementById("sec-down-network");
+scrollEditor.shadowRoot.activeElement = upNetScrollBtn;
+let focusedOpts = null;
+dnNetScrollBtn.focus = (opts) => {
+  focusedOpts = opts;
+};
+upNetScrollBtn.dispatchEvent({ type: "click" });
+assert.equal(upNetScrollBtn.disabled, true);
+assert.deepEqual(focusedOpts, { preventScroll: true });
+
+// Differential setConfig preserves DOM on untouched sections (sec-bays)
+const diffCard = new HASelfCard();
+diffCard.setConfig({ type: "custom:homeassistant-card", device_id: "dev1", show_automations: true });
+diffCard.hass = mockHass;
+const diffSr = diffCard.shadowRoot;
+const diffBaysEl = diffSr.getElementById("sec-bays");
+const origBaysHtml = diffBaysEl.innerHTML;
+let bayWrites = 0;
+Object.defineProperty(diffBaysEl, "innerHTML", {
+  get: () => origBaysHtml,
+  set: () => {
+    bayWrites += 1;
+  },
+});
+diffCard.setConfig({
+  type: "custom:homeassistant-card",
+  device_id: "dev1",
+  header_items: ["install_type", "uptime"],
+  show_automations: false,
+});
+assert.equal(bayWrites, 0);
+assert.ok(diffSr.getElementById("sec-header").innerHTML.includes("Home Assistant OS"));
+assert.ok(diffSr.getElementById("tab-bar").innerHTML.includes("ringkasan") || !diffSr.getElementById("tab-bar").innerHTML.includes("Otomasi"));
+
+diffCard.disconnectedCallback();
+scrollEditor.disconnectedCallback();
+modEditor.disconnectedCallback();
+modCard.disconnectedCallback();
 realCard.disconnectedCallback();
 legacyCard.disconnectedCallback();
 card.disconnectedCallback();

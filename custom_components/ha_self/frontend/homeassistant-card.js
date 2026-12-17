@@ -1,14 +1,13 @@
 /**
- * Home Assistant Command Center Card & Visual Editor (v1.0.1)
+ * Home Assistant Command Center Card & Visual Editor (v1.1.0)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
  * - 8 Color Themes (Auto HA, HA Sky Blue, ZimaOS Blue, Teal, Violet, Amber, Rose, Monochrome)
  * - 6 Selectable Network Flow Bridges & Web Animations playbackRate realtime speed engine
- * - Parametrically sculpted M3 Shape Library (cookie12, clover4, burst8, squircle)
- * - Asymmetric Compute Bento, Wavy Progress Indicators, Shape-Shifting System Bays,
- *   Automation / Integration / Add-on Segmented Lists, DB/Backup Maintenance,
- *   and 2-Step Inline M3 Restart/Reboot Confirmation Sheet
+ * - Modular Card Modes (Full or standalone drag-and-drop section cards) & Reorderable Sections
+ * - Customizable & Draggable Hero Header Chips (19 runtime metrics) + Toggleable Elements
+ * - Interactive Click-for-History (`hass-more-info`), Shape Library, & Scroll-Safe M3 Editor
  */
 
 (() => {
@@ -17,7 +16,143 @@
 const DOMAIN = "ha_self";
 const CARD_TAG = "homeassistant-card";
 const EDITOR_TAG = "homeassistant-card-editor";
-const CARD_VERSION = "1.0.1";
+const CARD_VERSION = "1.1.0";
+
+const CARD_MODES = {
+  full: "Lengkap (Semua Bagian)",
+  header: "Modular: Header Home Assistant",
+  resources: "Modular: Sumber Daya (CPU/RAM/Storage)",
+  network: "Modular: Traffic Jaringan & Event Bus",
+  bays: "Modular: Slot Sistem HA",
+  stats: "Modular: Stat Ringkasan Cepat",
+  automations: "Modular: Otomasi, Integrasi & Add-on",
+  storage: "Modular: Storage, Recorder DB & Log",
+  system: "Modular: Sistem, Auto-Heal & Aksi",
+};
+
+const DEFAULT_SECTION_ORDER = ["resources", "network", "bays", "stats"];
+const OVERVIEW_SECTIONS = [
+  ["resources", "show_resources", "Gauge CPU, Memori & Storage"],
+  ["network", "show_network", "Traffic Jaringan & Event Bus"],
+  ["bays", "show_storage", "Slot Sistem HA (4 Modul)"],
+  ["stats", "show_stats", "Tile Ringkasan Cepat"],
+];
+const _VALID_SECTIONS = new Set(DEFAULT_SECTION_ORDER);
+const _SECTION_DOM_IDS = {
+  resources: "sec-resources",
+  network: "sec-network-wrap",
+  bays: "sec-bays",
+  stats: "sec-stats",
+};
+
+const DEFAULT_HEADER_ITEMS = ["install_type", "core_version", "uptime"];
+const HEADER_CHIP_DEFS = [
+  ["install_type", "Tipe Instalasi"],
+  ["core_version", "Versi Core"],
+  ["uptime", "Uptime Core"],
+  ["host_uptime", "Uptime Host"],
+  ["os_version", "Versi HAOS"],
+  ["python", "Python"],
+  ["hostname", "Hostname"],
+  ["cpu", "CPU (%)"],
+  ["cpu_temp", "Suhu CPU"],
+  ["memory", "RAM (%)"],
+  ["storage", "Storage (%)"],
+  ["db_size", "Recorder DB"],
+  ["traffic", "Traffic Live"],
+  ["events", "Event/mnt"],
+  ["entities", "Entitas"],
+  ["integrations", "Integrasi"],
+  ["updates", "Update"],
+  ["backups", "Backup"],
+  ["logs", "Log Isu"],
+];
+const _VALID_HEADER_ITEMS = new Set(HEADER_CHIP_DEFS.map(([k]) => k));
+
+const DEFAULT_CONFIG = {
+  type: `custom:${CARD_TAG}`,
+  title: "",
+  device_id: "",
+  color_theme: "auto",
+  theme_mode: "auto",
+  network_style: "fiber",
+  network_speed_mode: "realtime",
+  card_mode: "full",
+  layout: "tabbed",
+  default_tab: "overview",
+  animations: true,
+  show_header: true,
+  show_header_status: true,
+  show_header_icon: true,
+  show_header_banners: true,
+  header_items: [...DEFAULT_HEADER_ITEMS],
+  section_order: [...DEFAULT_SECTION_ORDER],
+  show_resources: true,
+  show_network: true,
+  show_storage: true,
+  show_stats: true,
+  show_automations: true,
+  show_storage_tab: true,
+  show_system_tab: true,
+  compact: false,
+  max_items: 12,
+};
+
+function _normalizeConfig(rawCfg) {
+  const cfg = { ...DEFAULT_CONFIG, ...(rawCfg || {}) };
+  if (!COLOR_THEMES[cfg.color_theme]) cfg.color_theme = "auto";
+  if (!["auto", "dark", "light"].includes(cfg.theme_mode)) cfg.theme_mode = "auto";
+  if (!CARD_MODES[cfg.card_mode]) cfg.card_mode = "full";
+  if (!["tabbed", "stacked"].includes(cfg.layout)) cfg.layout = "tabbed";
+  if (!["overview", "automations", "storage", "system"].includes(cfg.default_tab)) cfg.default_tab = "overview";
+  if (!NETWORK_STYLES[cfg.network_style]) cfg.network_style = "fiber";
+  if (!NETWORK_SPEED_MODES[cfg.network_speed_mode]) cfg.network_speed_mode = "realtime";
+
+  if (rawCfg && Array.isArray(rawCfg.header_items)) {
+    const dedup = [];
+    for (const rawItem of rawCfg.header_items) {
+      const k = String(rawItem || "").trim();
+      if (_VALID_HEADER_ITEMS.has(k) && !dedup.includes(k)) {
+        dedup.push(k);
+      }
+    }
+    cfg.header_items = dedup;
+  } else {
+    cfg.header_items = [...DEFAULT_HEADER_ITEMS];
+  }
+
+  if (rawCfg && Array.isArray(rawCfg.section_order)) {
+    const order = [];
+    for (const rawSec of rawCfg.section_order) {
+      const s = String(rawSec || "").trim();
+      if (_VALID_SECTIONS.has(s) && !order.includes(s)) {
+        order.push(s);
+      }
+    }
+    for (const defSec of DEFAULT_SECTION_ORDER) {
+      if (!order.includes(defSec)) order.push(defSec);
+    }
+    cfg.section_order = order;
+  } else {
+    cfg.section_order = [...DEFAULT_SECTION_ORDER];
+  }
+
+  cfg.animations = rawCfg && rawCfg.animations !== undefined ? Boolean(rawCfg.animations) : true;
+  cfg.show_header = rawCfg && rawCfg.show_header !== undefined ? Boolean(rawCfg.show_header) : true;
+  cfg.show_header_status = rawCfg && rawCfg.show_header_status !== undefined ? Boolean(rawCfg.show_header_status) : true;
+  cfg.show_header_icon = rawCfg && rawCfg.show_header_icon !== undefined ? Boolean(rawCfg.show_header_icon) : true;
+  cfg.show_header_banners = rawCfg && rawCfg.show_header_banners !== undefined ? Boolean(rawCfg.show_header_banners) : true;
+  cfg.show_resources = rawCfg && rawCfg.show_resources !== undefined ? Boolean(rawCfg.show_resources) : true;
+  cfg.show_network = rawCfg && rawCfg.show_network !== undefined ? Boolean(rawCfg.show_network) : true;
+  cfg.show_storage = rawCfg && rawCfg.show_storage !== undefined ? Boolean(rawCfg.show_storage) : true;
+  cfg.show_stats = rawCfg && rawCfg.show_stats !== undefined ? Boolean(rawCfg.show_stats) : true;
+  cfg.show_automations = rawCfg && rawCfg.show_automations !== undefined ? Boolean(rawCfg.show_automations) : true;
+  cfg.show_storage_tab = rawCfg && rawCfg.show_storage_tab !== undefined ? Boolean(rawCfg.show_storage_tab) : true;
+  cfg.show_system_tab = rawCfg && rawCfg.show_system_tab !== undefined ? Boolean(rawCfg.show_system_tab) : true;
+  cfg.compact = Boolean(rawCfg && rawCfg.compact);
+  cfg.max_items = Math.max(1, Number((rawCfg && (rawCfg.max_items || rawCfg.max_apps)) || 12) || 12);
+  return cfg;
+}
 
 const KNOWN_HA_SELF_ROLES = new Set([
   "system_info", "core_version", "uptime", "cpu_usage", "cpu_temperature",
@@ -30,25 +165,6 @@ const KNOWN_HA_SELF_ROLES = new Set([
   "refresh", "deep_probe", "reload_automations", "reload_failed",
   "create_backup", "purge_recorder", "clear_log", "restart_core", "reboot_host",
 ]);
-
-const DEFAULT_CONFIG = {
-  type: `custom:${CARD_TAG}`,
-  title: "",
-  device_id: "",
-  color_theme: "auto",
-  theme_mode: "auto",
-  network_style: "fiber",
-  network_speed_mode: "realtime",
-  layout: "tabbed",
-  default_tab: "overview",
-  animations: true,
-  show_resources: true,
-  show_network: true,
-  show_storage: true,
-  show_automations: true,
-  compact: false,
-  max_items: 12,
-};
 
 const COLOR_THEMES = {
   auto: { label: "Auto (HA)", swatch: "" },
@@ -485,8 +601,18 @@ function _uiIconSvg(name, cls = "") {
     host: '<path d="M4 3h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 11h16a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zm2-8v3h3V6H6zm0 10v2h3v-2H6z" fill="currentColor"/>',
     globe: '<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.93 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.81 2h2.95a15.65 15.65 0 0 0 1.38 3.56A8.03 8.03 0 0 1 5.07 16zm2.95-8H5.07a8.03 8.03 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.02 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z" fill="currentColor"/>',
     broom: '<path d="M19.36 2.72 20.78 4.14l-5.66 5.66 1.41 1.41-1.41 1.42-5.66-5.66 1.41-1.41 1.42 1.41 5.66-5.66c.39-.39 1.02-.39 1.41 0zM5.64 14.36l2.83-2.83 4 4-2.83 2.83c-.78.78-2.05.78-2.83 0L3.93 15.5l1.71-1.14zM2 20h10v2H2v-2z" fill="currentColor"/>',
+    drag: '<path d="M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" fill="currentColor"/>',
+    copy: '<path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z" fill="currentColor"/>',
+    cpu: '<path d="M9 3h2v2h2V3h2v2h1a3 3 0 0 1 3 3v1h2v2h-2v2h2v2h-2v1a3 3 0 0 1-3 3h-1v2h-2v-2h-2v2H9v-2H8a3 3 0 0 1-3-3v-1H3v-2h2v-2H3V9h2V8a3 3 0 0 1 3-3h1V3zm-1 4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1H8zm2 2h4v6h-4V9z" fill="currentColor"/>',
+    memory: '<path d="M17 7V5a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2v2H5v2h2v2H5v2h2v2H5v2h2v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2h2v-2h-2v-2h2v-2h-2V9h2V7h-2zm-2 12H9V5h6v14zm-4-11h2v8h-2V8z" fill="currentColor"/>',
+    code: '<path d="M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z" fill="currentColor"/>',
   };
   return `<svg class="ui-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${icons[name] || ""}</svg>`;
+}
+
+function _moreInfoAttrs(entityObj, title = "Klik untuk grafik & riwayat") {
+  const eid = entityObj && entityObj.entity_id ? String(entityObj.entity_id) : "";
+  return eid ? `data-action="more-info" data-entity="${_esc(eid)}" title="${_esc(title)}"` : "";
 }
 
 function _tabIconSvg(tabId) {
@@ -839,6 +965,7 @@ function _m3SwitchHtml(isOn, attrsStr) {
 const CARD_CSS = `
   :host {
     display: block;
+    overflow-anchor: none;
     container-type: inline-size;
     container-name: hacard;
 
@@ -1072,6 +1199,7 @@ const CARD_CSS = `
   ha-card {
     position: relative;
     overflow: hidden;
+    overflow-anchor: none;
     background: var(--md-sys-color-surface);
     color: var(--md-sys-color-on-surface);
     border-radius: var(--ha-card-border-radius, var(--md-sys-shape-corner-extra-large));
@@ -1084,8 +1212,20 @@ const CARD_CSS = `
   }
   .compact { padding: 14px; }
   .hidden { display: none !important; }
+  #tab-overview { display: flex; flex-direction: column; overflow-anchor: none; }
   .section { margin-top: 16px; position: relative; }
   .compact .section { margin-top: 12px; }
+  .no-top-gap, ha-card.is-modular .section { margin-top: 0 !important; }
+  .tab-bar.no-top-gap { margin-top: 0; }
+  .clickable-card {
+    cursor: pointer; position: relative; overflow: hidden;
+    transition:
+      transform 280ms var(--md-sys-motion-spring-fast-spatial),
+      border-color 180ms ease,
+      background-color 180ms ease;
+  }
+  .clickable-card:hover { border-color: var(--md-sys-color-primary) !important; transform: translateY(-2px); }
+  .clickable-card:active { transform: scale(0.985); }
   .no-anim * { animation: none !important; transition: none !important; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
@@ -1138,6 +1278,9 @@ const CARD_CSS = `
     flex-shrink: 0;
   }
   [data-action="more-info"] { cursor: pointer; }
+  .section-meta.clickable { cursor: pointer; transition: background-color 180ms ease, color 180ms ease, transform 220ms var(--md-sys-motion-spring-fast-spatial); }
+  .section-meta.clickable:hover { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+  .section-meta.clickable:active { transform: scale(0.95); }
 
   .inline-toast {
     margin-top: 10px;
@@ -1184,6 +1327,9 @@ const CARD_CSS = `
   .pill.warn .dot { background: var(--md-sys-color-warning); }
   .pill.offline .dot { background: var(--md-sys-color-error); }
   .pill.online .dot { animation: haM3Pulse 2.4s ease-in-out infinite; }
+  .pill.clickable { cursor: pointer; position: relative; overflow: hidden; border: none; font-family: inherit; transition: transform 250ms var(--md-sys-motion-spring-fast-spatial), filter 150ms ease; }
+  .pill.clickable:hover { filter: brightness(1.06); }
+  .pill.clickable:active { transform: scale(0.95); }
 
   .hdr-title {
     font-size: 22px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15;
@@ -1192,12 +1338,15 @@ const CARD_CSS = `
   }
   .hdr-sub { margin-top: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .hdr-chip {
-    display: inline-flex; align-items: center; gap: 4px;
+    display: inline-flex; align-items: center; gap: 4px; border: none; font-family: inherit;
     padding: 4px 10px; border-radius: var(--md-sys-shape-corner-small); font-size: 11px; font-weight: 700;
     background: var(--md-sys-color-surface-container-lowest);
     color: var(--md-sys-color-on-surface-variant);
   }
   .hdr-chip.pill-shape { border-radius: var(--md-sys-shape-corner-full); }
+  .hdr-chip.clickable { cursor: pointer; position: relative; overflow: hidden; transition: transform 250ms var(--md-sys-motion-spring-fast-spatial), background-color 180ms ease, color 180ms ease; }
+  .hdr-chip.clickable:hover { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+  .hdr-chip.clickable:active { transform: scale(0.95); }
   .hdr-chip.preview {
     background: var(--md-sys-color-tertiary-container);
     color: var(--md-sys-color-on-tertiary-container);
@@ -1313,6 +1462,12 @@ const CARD_CSS = `
     color: var(--md-sys-color-on-surface);
     font-size: 11px; font-weight: 700;
   }
+  .hw-chip.clickable { cursor: pointer; position: relative; overflow: hidden; transition: transform 220ms var(--md-sys-motion-spring-fast-spatial), background-color 180ms ease, color 180ms ease; }
+  .hw-chip.clickable:hover { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+  .hw-chip.clickable:active { transform: scale(0.95); }
+  .kv-seg.clickable { cursor: pointer; transition: background-color 180ms ease, transform 220ms var(--md-sys-motion-spring-fast-spatial); }
+  .kv-seg.clickable:hover { background: var(--md-sys-color-surface-container-high); }
+  .kv-seg.clickable:active { transform: scale(0.99); }
 
   /* M3 Progress Bars */
   .m3-wavy-bar {
@@ -1874,6 +2029,7 @@ class HomeAssistantSelfCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._config = { ...DEFAULT_CONFIG };
+    this._configInitialized = false;
     this._hass = null;
     this._shellBuilt = false;
     this._activeTab = "overview";
@@ -1920,19 +2076,35 @@ class HomeAssistantSelfCard extends HTMLElement {
   }
 
   setConfig(config) {
-    this._config = { ...DEFAULT_CONFIG, ...(config || {}) };
-    if (this._config.default_tab) {
+    const prevCfg = this._config || {};
+    const isFirst = !this._configInitialized;
+    this._configInitialized = true;
+    this._config = _normalizeConfig(config);
+    if (this._config.default_tab && (isFirst || prevCfg.default_tab !== this._config.default_tab)) {
       this._activeTab = this._config.default_tab;
     }
-    this._fp = {};
+    if (isFirst || prevCfg.device_id !== this._config.device_id) {
+      this._fp = {};
+    }
     this._render();
   }
 
   getCardSize() {
+    const mode = this._config.card_mode || "full";
+    if (mode === "header" || mode === "stats") return 2;
+    if (mode === "bays") return 3;
+    if (mode === "resources" || mode === "network") return 4;
+    if (mode !== "full") return 5;
     return this._config.layout === "stacked" ? 9 : 6;
   }
 
   getGridOptions() {
+    const mode = this._config.card_mode || "full";
+    if (mode === "header") return { columns: 12, min_columns: 6, rows: 2, min_rows: 2 };
+    if (mode === "stats") return { columns: 6, min_columns: 4, rows: 2, min_rows: 1 };
+    if (mode === "bays") return { columns: 6, min_columns: 4, rows: 3, min_rows: 2 };
+    if (mode === "resources" || mode === "network") return { columns: 6, min_columns: 4, rows: 4, min_rows: 3 };
+    if (mode !== "full") return { columns: 12, min_columns: 6, rows: 5, min_rows: 3 };
     return { columns: 12, min_columns: 6, rows: 6, min_rows: 4 };
   }
 
@@ -2372,14 +2544,56 @@ class HomeAssistantSelfCard extends HTMLElement {
     this._renderAutomationsSection(data);
     this._renderStorageTab(data);
     this._renderSystemTab(data);
-    this._applyLayoutVisibility();
+    this._applyLayoutVisibility(false);
   }
 
-  _applyLayoutVisibility() {
+  _visibleTabs() {
+    const tabs = [];
+    const hasOverview = (
+      this._config.show_resources !== false
+      || this._config.show_network !== false
+      || this._config.show_storage !== false
+      || this._config.show_stats !== false
+    );
+    if (hasOverview || (
+      this._config.show_automations === false
+      && this._config.show_storage_tab === false
+      && this._config.show_system_tab === false
+    )) {
+      tabs.push(["overview", "Ringkasan"]);
+    }
+    if (this._config.show_automations !== false) tabs.push(["automations", "Otomasi"]);
+    if (this._config.show_storage_tab !== false) tabs.push(["storage", "Storage & DB"]);
+    if (this._config.show_system_tab !== false) tabs.push(["system", "Sistem"]);
+    return tabs;
+  }
+
+  _applyLayoutVisibility(animateEnter = false) {
     const root = this.shadowRoot;
+    const cardRoot = root.getElementById("card-root");
+    const cardMode = CARD_MODES[this._config.card_mode] ? this._config.card_mode : "full";
+    const isModular = cardMode !== "full";
     const isStacked = this._config.layout === "stacked";
+
+    if (cardRoot && cardRoot.classList) {
+      cardRoot.classList.toggle("is-modular", isModular);
+    }
+
+    const headerEl = root.getElementById("sec-header");
+    const showHeader = isModular ? (cardMode === "header") : (this._config.show_header !== false);
+    if (headerEl) headerEl.classList.toggle("hidden", !showHeader);
+
+    const visibleTabs = this._visibleTabs();
+    const validTabIds = visibleTabs.map(([id]) => id);
+    if (!isModular && !isStacked && validTabIds.length > 0 && !validTabIds.includes(this._activeTab)) {
+      this._activeTab = validTabIds[0];
+      this._renderTabBar();
+    }
+
     const tabBar = root.getElementById("tab-bar");
-    tabBar.classList.toggle("hidden", isStacked);
+    const hideTabBar = isModular || isStacked || visibleTabs.length <= 1;
+    tabBar.classList.toggle("hidden", hideTabBar);
+    tabBar.classList.toggle("no-top-gap", !showHeader);
 
     const panels = {
       overview: root.getElementById("tab-overview"),
@@ -2387,15 +2601,61 @@ class HomeAssistantSelfCard extends HTMLElement {
       storage: root.getElementById("tab-storage"),
       system: root.getElementById("tab-system"),
     };
+    const isOverviewModular = isModular && _VALID_SECTIONS.has(cardMode);
     for (const [k, el] of Object.entries(panels)) {
-      const show = isStacked || this._activeTab === k;
+      let show;
+      if (isModular) {
+        show = (k === "overview" && isOverviewModular) || (cardMode === k);
+      } else if (isStacked) {
+        show = validTabIds.includes(k);
+      } else {
+        show = validTabIds.includes(k) && this._activeTab === k;
+      }
       const wasHidden = el.classList.contains("hidden");
       el.classList.toggle("hidden", !show);
-      if (show && wasHidden && !isStacked) {
+      if (show && (animateEnter || wasHidden) && !isStacked && !isModular) {
         el.classList.remove("tab-enter");
-        void el.offsetWidth;
+        if (el.offsetWidth !== undefined) void el.offsetWidth;
         el.classList.add("tab-enter");
       }
+      if (isModular && cardMode === k) {
+        el.classList.add("no-top-gap");
+      } else if (!isModular && !showHeader && hideTabBar && show && k === validTabIds[0]) {
+        el.classList.add("no-top-gap");
+      } else {
+        el.classList.remove("no-top-gap");
+      }
+    }
+
+    const orderList = Array.isArray(this._config.section_order)
+      ? this._config.section_order
+      : DEFAULT_SECTION_ORDER;
+    if (isOverviewModular) {
+      for (const [k, domId] of Object.entries(_SECTION_DOM_IDS)) {
+        const secEl = root.getElementById(domId);
+        if (!secEl) continue;
+        const active = k === cardMode;
+        secEl.classList.toggle("hidden", !active);
+        secEl.classList.toggle("no-top-gap", active);
+      }
+    } else {
+      let firstVisibleFound = false;
+      const flushTop = !showHeader && hideTabBar;
+      orderList.forEach((k, idx) => {
+        const domId = _SECTION_DOM_IDS[k];
+        const secEl = domId ? root.getElementById(domId) : null;
+        if (!secEl) return;
+        if (secEl.style) {
+          secEl.style.order = String(idx);
+          if (typeof secEl.style.setProperty === "function") {
+            secEl.style.setProperty("order", String(idx));
+          }
+        }
+        const isVis = !secEl.classList.contains("hidden");
+        const dropGap = flushTop && isVis && !firstVisibleFound;
+        if (isVis && !firstVisibleFound) firstVisibleFound = true;
+        secEl.classList.toggle("no-top-gap", dropGap);
+      });
     }
   }
 
@@ -2407,7 +2667,13 @@ class HomeAssistantSelfCard extends HTMLElement {
   _renderHeader(data) {
     const infoAttrs = (data.systemInfo && data.systemInfo.attributes) || {};
     const intAttrs = (data.integrationsLoaded && data.integrationsLoaded.attributes) || {};
-    const intError = _num(intAttrs.error, 0) || 0;
+    const cpuAttrs = (data.cpuUsage && data.cpuUsage.attributes) || {};
+    const memAttrs = (data.memoryUsage && data.memoryUsage.attributes) || {};
+    const stAttrs = (data.storageUsage && data.storageUsage.attributes) || {};
+    const entAttrs = (data.entitiesTotal && data.entitiesTotal.attributes) || {};
+    const uptimeAttrs = (data.uptime && data.uptime.attributes) || {};
+    const logAttrs = (data.logIssues && data.logIssues.attributes) || (stAttrs.logs || {});
+
     const title = this._config.title || infoAttrs.location_name || "Home Assistant";
     const online = data.systemOnline ? data.systemOnline.state === "on" : true;
     const safeMode = (data.safeMode && data.safeMode.state === "on") || Boolean(infoAttrs.safe_mode);
@@ -2416,46 +2682,186 @@ class HomeAssistantSelfCard extends HTMLElement {
       : (infoAttrs.core_version || "");
     const pendingUpd = _num(data.updatesPending && data.updatesPending.state, 0) || 0;
     const hasUpdate = (data.coreUpdate && data.coreUpdate.state === "on") || Boolean(infoAttrs.update_available) || pendingUpd > 0;
-    const uptimeStr = data.uptime ? _fmtDuration(data.uptime.state) : null;
-    const installType = infoAttrs.installation_type || (data.systemInfo && data.systemInfo.state) || "Home Assistant";
+    const intLoaded = _num(data.integrationsLoaded && data.integrationsLoaded.state, _num(intAttrs.loaded, 0)) || 0;
+    const intTotal = _num(intAttrs.total, (intAttrs.integrations || []).length) || 0;
+    const intError = _num(intAttrs.error, 0) || 0;
+
+    const showStatus = this._config.show_header_status !== false;
+    const showIcon = this._config.show_header_icon !== false;
+    const showBanners = this._config.show_header_banners !== false;
+    const headerItems = Array.isArray(this._config.header_items)
+      ? this._config.header_items
+      : DEFAULT_HEADER_ITEMS;
+
+    const cleanVal = (v) => {
+      const s = v !== undefined && v !== null ? String(v).trim() : "";
+      return s && !["unknown", "unavailable", "none", "null"].includes(s.toLowerCase()) ? s : "";
+    };
+
+    const installType = cleanVal(infoAttrs.installation_type || (data.systemInfo && data.systemInfo.state));
     const verChip = coreVer && coreVer !== "Unknown"
       ? (String(coreVer).startsWith("v") ? coreVer : `v${coreVer}`)
       : "";
+    const uptimeStr = data.uptime ? _fmtDuration(data.uptime.state) : null;
+    const hostUptimeStr = _fmtDuration(uptimeAttrs.host_uptime_sec ?? infoAttrs.host_uptime_sec);
+    const osVer = cleanVal(infoAttrs.os_version);
+    const pyVer = cleanVal(infoAttrs.python_version);
+    const hostname = cleanVal(infoAttrs.hostname);
+    const cpuPct = data.cpuUsage ? _num(data.cpuUsage.state) : null;
+    const cpuTemp = data.cpuTemp ? _num(data.cpuTemp.state) : _num(cpuAttrs.temperature);
+    const memPct = data.memoryUsage ? _num(data.memoryUsage.state) : null;
+    const stPct = data.storageUsage ? _num(data.storageUsage.state) : null;
+    const dbSize = data.dbSize ? _num(data.dbSize.state) : _num((stAttrs.recorder || {}).db_size_mb);
+    const downVal = data.netDownload ? _num(data.netDownload.state) : null;
+    const upVal = data.netUpload ? _num(data.netUpload.state) : null;
+    const evtRate = data.eventRate ? _num(data.eventRate.state) : null;
+    const totalEnt = data.entitiesTotal ? _num(data.entitiesTotal.state) : null;
+    const bkpCount = data.backupsTotal ? _num(data.backupsTotal.state) : _num((stAttrs.backups || {}).count);
+    const logErrs = _num(logAttrs.errors, 0) || 0;
+    const logWarns = _num(logAttrs.warnings, 0) || 0;
+
+    const isModularHeader = this._config.card_mode && this._config.card_mode !== "full";
+    const onlineMore = _moreInfoAttrs(data.systemOnline, "Klik untuk riwayat status Home Assistant");
+    const sysMore = _moreInfoAttrs(data.systemInfo, "Klik untuk detail System Info");
+    const verMore = _moreInfoAttrs(data.coreVersion || data.systemInfo, "Klik untuk riwayat Core Version");
+    const uptimeMore = _moreInfoAttrs(data.uptime, "Klik untuk grafik Uptime Core");
+    const cpuMore = _moreInfoAttrs(data.cpuUsage, "Klik untuk grafik CPU");
+    const tempMore = _moreInfoAttrs(data.cpuTemp || data.cpuUsage, "Klik untuk grafik Suhu CPU");
+    const memMore = _moreInfoAttrs(data.memoryUsage, "Klik untuk grafik Memori");
+    const stMore = _moreInfoAttrs(data.storageUsage, "Klik untuk grafik Storage");
+    const dbMore = _moreInfoAttrs(data.dbSize, "Klik untuk grafik Ukuran Recorder DB");
+    const trafficMore = _moreInfoAttrs(data.netDownload || data.netUpload, "Klik untuk grafik Traffic Jaringan");
+    const evtMore = _moreInfoAttrs(data.eventRate, "Klik untuk grafik Event Bus");
+    const entMore = _moreInfoAttrs(data.entitiesTotal, "Klik untuk riwayat Total Entitas");
+    const intMore = _moreInfoAttrs(data.integrationsLoaded || data.integrationsProblem, "Klik untuk riwayat Integrasi");
+    const updMore = _moreInfoAttrs(data.updatesPending || data.coreUpdate, "Klik untuk riwayat Update Pending");
+    const bkpMore = _moreInfoAttrs(data.backupsTotal, "Klik untuk riwayat Jumlah Backup");
+    const logMore = _moreInfoAttrs(data.logIssues, "Klik untuk riwayat Log Warning & Error");
+
+    const renderedChips = [];
+    const chipTokens = [];
+    for (const key of headerItems) {
+      if (key === "install_type" && installType) {
+        chipTokens.push(`inst:${installType}`);
+        renderedChips.push(`<span class="hdr-chip${sysMore ? " clickable" : ""}" ${sysMore}>${_esc(installType)}</span>`);
+      } else if (key === "core_version" && verChip) {
+        chipTokens.push(`ver:${verChip}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape${verMore ? " clickable" : ""}" ${verMore}>${_esc(verChip)}</span>`);
+      } else if (key === "uptime" && uptimeStr) {
+        chipTokens.push(`up:${uptimeStr}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape${uptimeMore ? " clickable" : ""}" ${uptimeMore}>${_uiIconSvg("clock")}<span>${_esc(uptimeStr)}</span></span>`);
+      } else if (key === "host_uptime" && hostUptimeStr) {
+        chipTokens.push(`hup:${hostUptimeStr}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape${uptimeMore ? " clickable" : ""}" ${uptimeMore}>${_uiIconSvg("host")}<span>Host ${_esc(hostUptimeStr)}</span></span>`);
+      } else if (key === "os_version" && osVer) {
+        chipTokens.push(`os:${osVer}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape${sysMore ? " clickable" : ""}" ${sysMore}>${_uiIconSvg("shield")}<span>HAOS ${_esc(osVer)}</span></span>`);
+      } else if (key === "python" && pyVer) {
+        chipTokens.push(`py:${pyVer}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape${sysMore ? " clickable" : ""}" ${sysMore}>${_uiIconSvg("code")}<span>Py ${_esc(pyVer)}</span></span>`);
+      } else if (key === "hostname" && hostname) {
+        chipTokens.push(`host:${hostname}`);
+        renderedChips.push(
+          `<button type="button" class="hdr-chip pill-shape clickable" data-action="copy-text" data-value="${_esc(hostname)}" data-label="Hostname" title="Klik untuk salin Hostname">${_uiIconSvg("host")}<span>${_esc(hostname)}</span>${_uiIconSvg("copy")}</button>`
+        );
+      } else if (key === "cpu" && cpuPct !== null) {
+        const p = Math.round(cpuPct);
+        chipTokens.push(`cpu:${p}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape${cpuMore ? " clickable" : ""}" ${cpuMore}>${_uiIconSvg("cpu")}<span>CPU ${_esc(p)}%</span></span>`);
+      } else if (key === "cpu_temp" && cpuTemp !== null) {
+        chipTokens.push(`tmp:${cpuTemp}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape${tempMore ? " clickable" : ""}" ${tempMore}>${_uiIconSvg("temp")}<span>${_esc(cpuTemp)}°C</span></span>`);
+      } else if (key === "memory" && memPct !== null) {
+        const p = Math.round(memPct);
+        chipTokens.push(`mem:${p}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape${memMore ? " clickable" : ""}" ${memMore}>${_uiIconSvg("memory")}<span>RAM ${_esc(p)}%</span></span>`);
+      } else if (key === "storage" && stPct !== null) {
+        const p = Math.round(stPct);
+        chipTokens.push(`st:${p}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape${stMore ? " clickable" : ""}" ${stMore}>${_uiIconSvg("disk")}<span>Disk ${_esc(p)}%</span></span>`);
+      } else if (key === "db_size" && dbSize !== null && dbSize > 0) {
+        const txt = dbSize >= 100 ? Math.round(dbSize) : dbSize.toFixed(1);
+        chipTokens.push(`db:${txt}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape${dbMore ? " clickable" : ""}" ${dbMore}>${_uiIconSvg("db")}<span>DB ${_esc(txt)} MB</span></span>`);
+      } else if (key === "traffic" && (downVal !== null || upVal !== null)) {
+        const dTxt = (downVal ?? 0).toFixed(1);
+        const uTxt = (upVal ?? 0).toFixed(1);
+        chipTokens.push(`tr:${dTxt}/${uTxt}`);
+        renderedChips.push(
+          `<span class="hdr-chip pill-shape${trafficMore ? " clickable" : ""}" ${trafficMore}>${_uiIconSvg("down")}<span>${_esc(dTxt)}</span>${_uiIconSvg("up")}<span>${_esc(uTxt)} Mbps</span></span>`
+        );
+      } else if (key === "events" && evtRate !== null) {
+        const er = Math.round(evtRate);
+        chipTokens.push(`evt:${er}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape${evtMore ? " clickable" : ""}" ${evtMore}>${_uiIconSvg("pulse")}<span>${_esc(er)} evt/mnt</span></span>`);
+      } else if (key === "entities" && totalEnt !== null) {
+        const te = Math.round(totalEnt);
+        chipTokens.push(`ent:${te}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape${entMore ? " clickable" : ""}" ${entMore}>${_uiIconSvg("puzzle")}<span>${_esc(te)} Entitas</span></span>`);
+      } else if (key === "integrations" && intTotal > 0) {
+        chipTokens.push(`int:${intLoaded}/${intTotal}/${intError}`);
+        renderedChips.push(
+          isModularHeader && intMore
+            ? `<button type="button" class="hdr-chip pill-shape clickable" ${intMore}>${_uiIconSvg("puzzle")}<span>${_esc(intLoaded)}/${_esc(intTotal)} Integrasi</span></button>`
+            : `<button type="button" class="hdr-chip pill-shape clickable" data-action="jump-autos" data-filter="integrations" title="Lihat daftar integrasi">${_uiIconSvg("puzzle")}<span>${_esc(intLoaded)}/${_esc(intTotal)} Integrasi</span></button>`
+        );
+      } else if (key === "updates" && pendingUpd !== null) {
+        chipTokens.push(`upd:${pendingUpd}`);
+        renderedChips.push(
+          isModularHeader && updMore
+            ? `<button type="button" class="hdr-chip pill-shape clickable" ${updMore}>${_uiIconSvg("update")}<span>${_esc(pendingUpd)} Update</span></button>`
+            : `<button type="button" class="hdr-chip pill-shape clickable" data-action="jump-tab" data-tab="system" title="Lihat pembaruan">${_uiIconSvg("update")}<span>${_esc(pendingUpd)} Update</span></button>`
+        );
+      } else if (key === "backups" && bkpCount !== null) {
+        const bc = Math.round(bkpCount);
+        chipTokens.push(`bkp:${bc}`);
+        renderedChips.push(
+          isModularHeader && bkpMore
+            ? `<button type="button" class="hdr-chip pill-shape clickable" ${bkpMore}>${_uiIconSvg("archive")}<span>${_esc(bc)} Backup</span></button>`
+            : `<button type="button" class="hdr-chip pill-shape clickable" data-action="jump-tab" data-tab="storage" title="Lihat backup">${_uiIconSvg("archive")}<span>${_esc(bc)} Backup</span></button>`
+        );
+      } else if (key === "logs" && (data.logIssues || logErrs > 0 || logWarns > 0)) {
+        chipTokens.push(`log:${logErrs}/${logWarns}`);
+        renderedChips.push(`<span class="hdr-chip pill-shape${logMore ? " clickable" : ""}" ${logMore}>${_uiIconSvg("warning")}<span>Log ${logErrs}/${logWarns}</span></span>`);
+      }
+    }
 
     const pillCls = !online ? "offline" : (safeMode ? "warn" : "online");
     const pillLbl = !online ? "Offline" : (safeMode ? "Safe Mode" : "Running");
+    const chipsHtml = renderedChips.join("");
+    const hasEyebrow = showStatus || infoAttrs.mode === "remote" || (data._isPreview && !this._config._hide_preview_badge);
 
-    const fp = `${title}|${online}|${safeMode}|${coreVer}|${hasUpdate}|${pendingUpd}|${intError}|${uptimeStr}|${installType}|${Boolean(data._isPreview)}`;
+    const fp = `${title}|${online}|${safeMode}|${hasUpdate}|${pendingUpd}|${intError}|${showStatus}|${showIcon}|${showBanners}|${this._config.card_mode || "full"}|${chipTokens.join(",")}|${Boolean(data._isPreview)}`;
     this._setSectionHtml("sec-header", "header", fp, () => `
       <div class="hero-card">
         <div class="hero-top">
           <div class="hero-meta">
-            <div class="hero-eyebrow">
-              <span class="pill ${pillCls}">
-                <span class="dot"></span>${pillLbl}
-              </span>
-              ${infoAttrs.mode === "remote" ? `<span class="hdr-chip pill-shape">Remote API</span>` : ""}
-              ${data._isPreview && !this._config._hide_preview_badge ? `<span class="hdr-chip pill-shape preview">Mode Pratinjau</span>` : ""}
-            </div>
+            ${hasEyebrow ? `
+              <div class="hero-eyebrow">
+                ${showStatus ? `
+                  <span class="pill ${pillCls}${onlineMore ? " clickable" : ""}" ${onlineMore}>
+                    <span class="dot"></span>${pillLbl}
+                  </span>
+                ` : ""}
+                ${infoAttrs.mode === "remote" ? `<span class="hdr-chip pill-shape">Remote API</span>` : ""}
+                ${data._isPreview && !this._config._hide_preview_badge ? `<span class="hdr-chip pill-shape preview">Mode Pratinjau</span>` : ""}
+              </div>
+            ` : ""}
             <div class="hdr-title">${_esc(title)}</div>
-            <div class="hdr-sub">
-              ${installType ? `<span class="hdr-chip">${_esc(installType)}</span>` : ""}
-              ${verChip ? `<span class="hdr-chip pill-shape">${_esc(verChip)}</span>` : ""}
-              ${uptimeStr ? `<span class="hdr-chip pill-shape">${_uiIconSvg("clock")} ${_esc(uptimeStr)}</span>` : ""}
-            </div>
+            ${chipsHtml ? `<div class="hdr-sub">${chipsHtml}</div>` : ""}
           </div>
-          ${_haCookieSvg(online, safeMode)}
+          ${showIcon ? _haCookieSvg(online, safeMode) : ""}
         </div>
-        ${(hasUpdate || intError > 0) ? `
+        ${showBanners && (hasUpdate || intError > 0) ? `
           <div class="hero-banners">
             ${hasUpdate ? `
-              <button class="hero-update-banner" data-action="jump-tab" data-tab="system">
+              <button class="hero-update-banner" ${isModularHeader && updMore ? updMore : 'data-action="jump-tab" data-tab="system"'}>
                 ${_uiIconSvg("update")}
                 <span>${pendingUpd > 0 ? `${pendingUpd} Update Tersedia` : "Update Home Assistant Tersedia"}</span>
               </button>
             ` : ""}
             ${intError > 0 ? `
-              <button class="hero-update-banner err" data-action="jump-autos" data-filter="integrations">
+              <button class="hero-update-banner err" ${isModularHeader && intMore ? intMore : 'data-action="jump-autos" data-filter="integrations"'}>
                 ${_uiIconSvg("warning")}
                 <span>${intError} Integrasi Bermasalah</span>
               </button>
@@ -2467,15 +2873,11 @@ class HomeAssistantSelfCard extends HTMLElement {
   }
 
   _renderTabBar() {
-    const tabs = [
-      ["overview", "Ringkasan"],
-      ["automations", "Otomasi"],
-      ["storage", "Storage & DB"],
-      ["system", "Sistem"],
-    ];
-    const fp = `${this._activeTab}|${this._config.layout}`;
+    const tabs = this._visibleTabs();
+    const fp = `${this._activeTab}|${this._config.layout}|${tabs.map((t) => t[0]).join(",")}`;
     this._setSectionHtml("tab-bar", "tabBar", fp, () =>
-      tabs.map(([id, lbl]) => `
+      `<style>.tab-bar{grid-template-columns:repeat(${Math.max(1, tabs.length)}, minmax(0, 1fr));}</style>`
+      + tabs.map(([id, lbl]) => `
         <button class="tab-btn ${this._activeTab === id ? "active" : ""}" data-action="tab" data-tab="${id}">
           <span class="m3-nav-pill">${_tabIconSvg(id)}</span>
           <span class="m3-nav-lbl">${lbl}</span>
@@ -2486,7 +2888,8 @@ class HomeAssistantSelfCard extends HTMLElement {
 
   _renderResources(data) {
     const el = this.shadowRoot.getElementById("sec-resources");
-    if (this._config.show_resources === false) {
+    const isForced = this._config.card_mode === "resources";
+    if (!isForced && this._config.show_resources === false) {
       el.classList.add("hidden");
       return;
     }
@@ -2516,15 +2919,24 @@ class HomeAssistantSelfCard extends HTMLElement {
     const logErrs = _num(logAttrs.errors, 0) || 0;
     const logWarns = _num(logAttrs.warnings, 0) || 0;
 
-    const chips = [];
-    if (cpuTemp !== null) chips.push(["temp", `CPU: ${cpuTemp}°C`, data.cpuTemp && data.cpuTemp.entity_id]);
-    if (coreRss !== null && coreRss > 0) chips.push(["host", `Core: ${Math.round(coreRss)} MB`, data.coreMemory && data.coreMemory.entity_id]);
-    if (dbSize !== null && dbSize > 0) chips.push(["db", `DB: ${dbSize >= 100 ? Math.round(dbSize) : dbSize.toFixed(1)} MB`, data.dbSize && data.dbSize.entity_id]);
-    if (evtRate !== null) chips.push(["pulse", `Event: ${Math.round(evtRate)}/mnt`, data.eventRate && data.eventRate.entity_id]);
-    if (totalEnt !== null) chips.push(["puzzle", `Entitas: ${Math.round(totalEnt)}${entAttrs.devices_total ? ` (${entAttrs.devices_total} Dev)` : ""}`, data.entitiesTotal && data.entitiesTotal.entity_id]);
-    if (logErrs > 0 || logWarns > 0) chips.push(["warning", `Log: ${logErrs} Err / ${logWarns} Warn`, data.logIssues && data.logIssues.entity_id]);
+    const headerItems = Array.isArray(this._config.header_items) ? this._config.header_items : DEFAULT_HEADER_ITEMS;
+    const uptimeStr = data.uptime ? _fmtDuration(data.uptime.state) : null;
+    const showUptimeMeta = uptimeStr && (isForced || this._config.show_header === false || !headerItems.includes("uptime"));
+    const upMore = _moreInfoAttrs(data.uptime, "Klik untuk grafik Uptime Core");
 
-    const fp = `${cpuPct}|${memPct}|${stPct}|${memSub}|${stSub}|${cpuSub}|${chips.map((c) => c[1]).join(",")}`;
+    const cpuMore = _moreInfoAttrs(data.cpuUsage, "Klik untuk grafik riwayat CPU");
+    const memMore = _moreInfoAttrs(data.memoryUsage, "Klik untuk grafik riwayat Memori");
+    const stMore = _moreInfoAttrs(data.storageUsage, "Klik untuk grafik riwayat Storage");
+
+    const chips = [];
+    if (cpuTemp !== null) chips.push(["temp", `CPU: ${cpuTemp}°C`, _moreInfoAttrs(data.cpuTemp || data.cpuUsage, "Klik untuk grafik Suhu CPU")]);
+    if (coreRss !== null && coreRss > 0) chips.push(["host", `Core: ${Math.round(coreRss)} MB`, _moreInfoAttrs(data.coreMemory || data.memoryUsage, "Klik untuk grafik Memori Proses Core")]);
+    if (dbSize !== null && dbSize > 0) chips.push(["db", `DB: ${dbSize >= 100 ? Math.round(dbSize) : dbSize.toFixed(1)} MB`, _moreInfoAttrs(data.dbSize, "Klik untuk grafik Ukuran Recorder DB")]);
+    if (evtRate !== null) chips.push(["pulse", `Event: ${Math.round(evtRate)}/mnt`, _moreInfoAttrs(data.eventRate, "Klik untuk grafik Event Bus")]);
+    if (totalEnt !== null) chips.push(["puzzle", `Entitas: ${Math.round(totalEnt)}${entAttrs.devices_total ? ` (${entAttrs.devices_total} Dev)` : ""}`, _moreInfoAttrs(data.entitiesTotal, "Klik untuk riwayat Total Entitas")]);
+    if (logErrs > 0 || logWarns > 0) chips.push(["warning", `Log: ${logErrs} Err / ${logWarns} Warn`, _moreInfoAttrs(data.logIssues, "Klik untuk riwayat Log Isu")]);
+
+    const fp = `${cpuPct}|${memPct}|${stPct}|${memSub}|${stSub}|${cpuSub}|${showUptimeMeta ? uptimeStr : ""}|${chips.map((c) => c[1]).join(",")}`;
     this._setSectionHtml("sec-resources", "resources", fp, () => {
       const cpuTone = cpuPct !== null && cpuPct > 85 ? "bad" : (cpuPct !== null && cpuPct > 70 ? "warn" : "primary");
       const memTone = memPct !== null && memPct > 85 ? "bad" : (memPct !== null && memPct > 75 ? "warn" : "primary");
@@ -2532,14 +2944,17 @@ class HomeAssistantSelfCard extends HTMLElement {
       const memCardCls = memTone === "bad" ? "bad" : (memTone === "warn" ? "warn" : "mem");
       const stCardCls = stTone === "bad" ? "bad" : (stTone === "warn" ? "warn" : "st");
       return `
-        <div class="section-title"><span>Sumber Daya Home Assistant</span></div>
+        <div class="section-title">
+          <span>Sumber Daya Home Assistant</span>
+          ${showUptimeMeta ? `<span class="section-meta${upMore ? " clickable" : ""}" ${upMore}>Uptime ${_esc(uptimeStr)}</span>` : ""}
+        </div>
         <div class="bento-compute">
-          <div class="bento-hero-cpu" ${data.cpuUsage ? `data-action="more-info" data-entity="${_esc(data.cpuUsage.entity_id)}"` : ""}>
+          <div class="bento-hero-cpu${cpuMore ? " clickable-card" : ""}" ${cpuMore}>
             ${_wavyCircularGaugeSvg(cpuPct, "CPU", cpuSub, cpuTone)}
             ${cpuSub ? `<span class="cpu-core-pill">${_esc(cpuSub)}</span>` : ""}
           </div>
           <div class="bento-stack">
-            <div class="bento-metric-card ${memCardCls}" ${data.memoryUsage ? `data-action="more-info" data-entity="${_esc(data.memoryUsage.entity_id)}"` : ""}>
+            <div class="bento-metric-card ${memCardCls}${memMore ? " clickable-card" : ""}" ${memMore}>
               <div class="bento-metric-top">
                 <div class="bento-metric-title">Memori</div>
                 <div class="bento-metric-pct">${memPct !== null ? `${Math.round(memPct)}%` : "--"}</div>
@@ -2547,7 +2962,7 @@ class HomeAssistantSelfCard extends HTMLElement {
               ${memSub ? `<div class="bento-metric-sub">${_esc(memSub)}</div>` : ""}
               ${_m3ProgressBarHtml(memPct ?? 0, memTone, false)}
             </div>
-            <div class="bento-metric-card ${stCardCls}" ${data.storageUsage ? `data-action="more-info" data-entity="${_esc(data.storageUsage.entity_id)}"` : ""}>
+            <div class="bento-metric-card ${stCardCls}${stMore ? " clickable-card" : ""}" ${stMore}>
               <div class="bento-metric-top">
                 <div class="bento-metric-title">Storage</div>
                 <div class="bento-metric-pct">${stPct !== null ? `${Math.round(stPct)}%` : "--"}</div>
@@ -2557,7 +2972,7 @@ class HomeAssistantSelfCard extends HTMLElement {
             </div>
           </div>
         </div>
-        ${chips.length ? `<div class="hw-chips">${chips.map(([ico, txt, eid]) => `<span class="hw-chip" ${eid ? `data-action="more-info" data-entity="${_esc(eid)}"` : ""}>${_uiIconSvg(ico)} ${_esc(txt)}</span>`).join("")}</div>` : ""}
+        ${chips.length ? `<div class="hw-chips">${chips.map(([ico, txt, moreAttr]) => `<span class="hw-chip${moreAttr ? " clickable" : ""}" ${moreAttr}>${_uiIconSvg(ico)} ${_esc(txt)}</span>`).join("")}</div>` : ""}
       `;
     });
   }
@@ -2634,7 +3049,8 @@ class HomeAssistantSelfCard extends HTMLElement {
   _renderNetwork(data) {
     const wrap = this.shadowRoot.getElementById("sec-network-wrap");
     if (!wrap) return;
-    if (this._config.show_network === false) {
+    const isForced = this._config.card_mode === "network";
+    if (!isForced && this._config.show_network === false) {
       wrap.classList.add("hidden");
       return;
     }
@@ -2657,7 +3073,18 @@ class HomeAssistantSelfCard extends HTMLElement {
     const metaEl = this.shadowRoot.getElementById("net-iface-meta");
     if (metaEl) {
       if (metaEl.textContent !== metaText) metaEl.textContent = metaText;
-      if (metaEl.title !== ifacesFull) metaEl.title = ifacesFull;
+      const metaEntity = (data.eventRate && data.eventRate.entity_id) || (data.netDownload && data.netDownload.entity_id) || "";
+      if (metaEntity) {
+        metaEl.dataset.action = "more-info";
+        metaEl.dataset.entity = metaEntity;
+        metaEl.classList.add("clickable");
+        metaEl.title = `${ifacesFull} — Klik untuk grafik riwayat`;
+      } else {
+        delete metaEl.dataset.action;
+        delete metaEl.dataset.entity;
+        metaEl.classList.remove("clickable");
+        metaEl.title = ifacesFull;
+      }
     }
 
     const netStyle = NETWORK_STYLES[this._config.network_style] ? this._config.network_style : "fiber";
@@ -2673,15 +3100,17 @@ class HomeAssistantSelfCard extends HTMLElement {
       }
     }
 
+    const downMore = _moreInfoAttrs(data.netDownload, "Klik untuk grafik riwayat Download");
+    const upMore = _moreInfoAttrs(data.netUpload, "Klik untuk grafik riwayat Upload");
     const fp = `${downVal}|${upVal}|${this._downHistory.join(",")}|${this._upHistory.join(",")}`;
     this._setSectionHtml("sec-network", "network", fp, () => `
-      <div class="flow-card down" ${data.netDownload ? `data-action="more-info" data-entity="${_esc(data.netDownload.entity_id)}"` : ""}>
+      <div class="flow-card down${downMore ? " clickable-card" : ""}" ${downMore}>
         <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("down")} Download</span></div>
         <div class="flow-val">${downVal !== null ? downVal.toFixed(2) : "--"}<span class="flow-unit">Mbps</span></div>
         <div class="flow-peak">Maks ${this._peakDown.toFixed(1)} Mbps</div>
         ${_smoothSparkSvg(this._downHistory, "var(--md-sys-color-primary)", "haDownGrad")}
       </div>
-      <div class="flow-card up" ${data.netUpload ? `data-action="more-info" data-entity="${_esc(data.netUpload.entity_id)}"` : ""}>
+      <div class="flow-card up${upMore ? " clickable-card" : ""}" ${upMore}>
         <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("up")} Upload</span></div>
         <div class="flow-val">${upVal !== null ? upVal.toFixed(2) : "--"}<span class="flow-unit">Mbps</span></div>
         <div class="flow-peak">Maks ${this._peakUp.toFixed(1)} Mbps</div>
@@ -2692,14 +3121,20 @@ class HomeAssistantSelfCard extends HTMLElement {
 
   _renderBays(data) {
     const el = this.shadowRoot.getElementById("sec-bays");
-    if (this._config.show_storage === false) {
+    const isForced = this._config.card_mode === "bays";
+    if (!isForced && this._config.show_storage === false) {
       el.classList.add("hidden");
       return;
     }
     const stAttrs = (data.storageUsage && data.storageUsage.attributes) || {};
     const bays = Array.isArray(stAttrs.system_bays) ? stAttrs.system_bays : [];
     if (!bays.length) {
-      el.classList.add("hidden");
+      if (isForced) {
+        el.classList.remove("hidden");
+        this._setSectionHtml("sec-bays", "bays", "empty", () => `<div class="empty-msg">Data Slot Sistem HA belum tersedia.</div>`);
+      } else {
+        el.classList.add("hidden");
+      }
       return;
     }
     el.classList.remove("hidden");
@@ -2712,8 +3147,15 @@ class HomeAssistantSelfCard extends HTMLElement {
       if (id === "backups_logs") return "archive";
       return "disk";
     };
+    const bayEntity = (id) => {
+      if (id === "recorder_db") return data.dbSize && data.dbSize.entity_id;
+      if (id === "integrations_core") return data.integrationsLoaded && data.integrationsLoaded.entity_id;
+      if (id === "backups_logs") return data.backupsTotal && data.backupsTotal.entity_id;
+      return data.storageUsage && data.storageUsage.entity_id;
+    };
+    const selEntityId = selected ? bayEntity(selected.id) : "";
 
-    const fp = `${JSON.stringify(bays)}|${this._selectedBayId}|${allHealthy}`;
+    const fp = `${JSON.stringify(bays)}|${this._selectedBayId}|${allHealthy}|${selEntityId}`;
     this._setSectionHtml("sec-bays", "bays", fp, () => `
       <div class="section-title"><span>Slot Sistem HA</span><span class="section-meta">Klik modul untuk detail</span></div>
       <div class="faceplate-shell">
@@ -2752,6 +3194,7 @@ class HomeAssistantSelfCard extends HTMLElement {
           </div>
           <div style="display:flex;align-items:center;gap:6px">
             <span class="badge ${selected.healthy !== false ? "ok" : "bad"}">${selected.healthy !== false ? "Sehat" : "Perhatian"}</span>
+            ${selEntityId ? `<button class="mini-btn tonal" data-action="more-info" data-entity="${_esc(selEntityId)}">${_uiIconSvg("open")} Detail HA</button>` : ""}
           </div>
         </div>
       ` : ""}
@@ -2759,6 +3202,14 @@ class HomeAssistantSelfCard extends HTMLElement {
   }
 
   _renderStats(data) {
+    const el = this.shadowRoot.getElementById("sec-stats");
+    const isForced = this._config.card_mode === "stats";
+    if (!isForced && this._config.show_stats === false) {
+      if (el) el.classList.add("hidden");
+      return;
+    }
+    if (el) el.classList.remove("hidden");
+
     const autoAttrs = (data.automationsActive && data.automationsActive.attributes) || {};
     const intAttrs = (data.integrationsLoaded && data.integrationsLoaded.attributes) || {};
     const entAttrs = (data.entitiesTotal && data.entitiesTotal.attributes) || {};
@@ -2770,22 +3221,29 @@ class HomeAssistantSelfCard extends HTMLElement {
     const unavail = _num(data.entitiesUnavailable && data.entitiesUnavailable.state, _num(entAttrs.unavailable, 0)) || 0;
     const updates = _num(data.updatesPending && data.updatesPending.state, 0) || 0;
 
-    const fp = `${autoOn}|${autoTotal}|${intLoaded}|${intTotal}|${intError}|${unavail}|${updates}`;
+    const useMoreInfo = this._config.card_mode && this._config.card_mode !== "full";
+    const tileAttr = (fallbackAttrs, entityObj, hint) => (
+      useMoreInfo && entityObj && entityObj.entity_id
+        ? _moreInfoAttrs(entityObj, hint)
+        : fallbackAttrs
+    );
+
+    const fp = `${this._config.card_mode || "full"}|${autoOn}|${autoTotal}|${intLoaded}|${intTotal}|${intError}|${unavail}|${updates}`;
     this._setSectionHtml("sec-stats", "stats", fp, () => `
       <div class="stat-grid">
-        <div class="stat-tile" data-action="jump-autos" data-filter="all">
+        <div class="stat-tile" ${tileAttr('data-action="jump-autos" data-filter="all"', data.automationsActive, "Riwayat Otomasi Aktif")}>
           <div class="stat-num">${autoOn}/${autoTotal}</div>
           <div class="stat-lbl">Otomasi Aktif</div>
         </div>
-        <div class="stat-tile ${intError > 0 ? "has-error" : ""}" data-action="jump-autos" data-filter="integrations">
+        <div class="stat-tile ${intError > 0 ? "has-error" : ""}" ${tileAttr('data-action="jump-autos" data-filter="integrations"', data.integrationsLoaded || data.integrationsProblem, "Riwayat Integrasi HA")}>
           <div class="stat-num">${intLoaded}/${intTotal}</div>
           <div class="stat-lbl">${intError > 0 ? `Integrasi (${intError} Err)` : "Integrasi"}</div>
         </div>
-        <div class="stat-tile ${unavail > 0 ? "has-update" : ""}" data-action="jump-tab" data-tab="storage">
+        <div class="stat-tile ${unavail > 0 ? "has-update" : ""}" ${tileAttr('data-action="jump-tab" data-tab="storage"', data.entitiesUnavailable || data.entitiesTotal, "Riwayat Entitas Unavailable")}>
           <div class="stat-num">${unavail}</div>
           <div class="stat-lbl">Entitas Unavail</div>
         </div>
-        <div class="stat-tile ${updates > 0 ? "has-update" : ""}" data-action="jump-tab" data-tab="system">
+        <div class="stat-tile ${updates > 0 ? "has-update" : ""}" ${tileAttr('data-action="jump-tab" data-tab="system"', data.updatesPending || data.coreUpdate, "Riwayat Update Pending")}>
           <div class="stat-num">${updates}</div>
           <div class="stat-lbl">Update Pending</div>
         </div>
@@ -2795,7 +3253,9 @@ class HomeAssistantSelfCard extends HTMLElement {
 
   _renderAutomationsSection(data) {
     const el = this.shadowRoot.getElementById("sec-autos");
-    if (this._config.show_automations === false) {
+    const isForced = this._config.card_mode === "automations";
+    if (!isForced && this._config.show_automations === false) {
+      this._fp.autosList = "hidden";
       el.innerHTML = `<div class="empty-msg">Daftar otomasi & integrasi disembunyikan di konfigurasi card.</div>`;
       return;
     }
@@ -2971,7 +3431,7 @@ class HomeAssistantSelfCard extends HTMLElement {
     const shown = filtered.slice(0, maxItems);
     if (countLbl) countLbl.textContent = `${shown.length} / ${filtered.length} tampil`;
 
-    const fp = `auto|${JSON.stringify(shown)}|${this._autoFilter}|${q}|${this._expandedItemId}|${[...this._optimistic.entries()].map(([k, v]) => `${k}:${v.target}`).join(",")}`;
+    const fp = `auto|${maxItems}|${JSON.stringify(shown)}|${this._autoFilter}|${q}|${this._expandedItemId}|${[...this._optimistic.entries()].map(([k, v]) => `${k}:${v.target}`).join(",")}`;
     this._setSectionHtml("sec-autos", "autosList", fp, () => {
       if (!shown.length) {
         return `<div class="empty-msg">Tidak ada otomasi yang cocok dengan filter.</div>`;
@@ -3006,6 +3466,9 @@ class HomeAssistantSelfCard extends HTMLElement {
             ${expanded ? `
               <div class="app-detail">
                 <div>Entity: <strong>${_esc(auto.entity_id)}</strong> • Terakhir Jalan: ${_esc(_fmtShortDate(auto.last_triggered))}</div>
+                <div class="app-detail-actions">
+                  <button class="mini-btn tonal" data-action="more-info" data-entity="${_esc(auto.entity_id)}">${_uiIconSvg("open")} Detail &amp; Trace</button>
+                </div>
               </div>
             ` : ""}
           </div>
@@ -3045,10 +3508,17 @@ class HomeAssistantSelfCard extends HTMLElement {
 
       const dbMb = _num(recorder.db_size_mb, 0) || 0;
       const walMb = _num(recorder.wal_size_mb, 0) || 0;
+      const dbMore = _moreInfoAttrs(data.dbSize, "Klik untuk grafik Ukuran Recorder DB");
+      const unavailMore = _moreInfoAttrs(data.entitiesUnavailable || data.entitiesTotal, "Klik untuk riwayat Entitas Unavailable");
+      const logMore = _moreInfoAttrs(data.logIssues, "Klik untuk riwayat Log Warning & Error");
+      const stMore = _moreInfoAttrs(data.storageUsage, "Klik untuk grafik Storage");
 
       return `
         <div class="group-section">
-          <div class="section-title"><span>Partisi Storage Home Assistant</span><span class="section-meta">${volumes.length} Volume</span></div>
+          <div class="section-title">
+            <span>Partisi Storage Home Assistant</span>
+            <span class="section-meta${stMore ? " clickable" : ""}" ${stMore}>${volumes.length} Volume</span>
+          </div>
           ${volHtml}
         </div>
 
@@ -3058,7 +3528,7 @@ class HomeAssistantSelfCard extends HTMLElement {
             <button class="mini-btn tonal" data-action="purge-recorder">${_uiIconSvg("refresh")} Purge & Repack</button>
           </div>
           <div class="m3-seg-list">
-            <div class="m3-seg-item kv-seg">
+            <div class="m3-seg-item kv-seg${dbMore ? " clickable" : ""}" ${dbMore}>
               <div class="kv-seg-left">
                 ${_shapeIconBadgeHtml("clover4_40", _uiIconSvg("db"), "primary")}
                 <div>
@@ -3096,11 +3566,11 @@ class HomeAssistantSelfCard extends HTMLElement {
             <button class="mini-btn" data-action="clear-log">${_uiIconSvg("broom")} Bersihkan Log</button>
           </div>
           <div class="m3-seg-list">
-            <div class="m3-seg-item kv-seg">
+            <div class="m3-seg-item kv-seg${unavailMore ? " clickable" : ""}" ${unavailMore}>
               <span>Entitas Unavailable / Unknown</span>
               <span class="badge ${unavailList.length ? "warn" : "ok"}">${unavailList.length} Unavail • ${_num(entAttrs.unknown, 0)} Unknown</span>
             </div>
-            <div class="m3-seg-item kv-seg">
+            <div class="m3-seg-item kv-seg${logMore ? " clickable" : ""}" ${logMore}>
               <span>Log Error & Warning</span>
               <span class="badge ${_num(logs.errors, 0) > 0 ? "bad" : (_num(logs.warnings, 0) > 0 ? "warn" : "ok")}">${_num(logs.errors, 0)} Error • ${_num(logs.warnings, 0)} Warning (${_num(logs.log_size_mb, 0)} MB)</span>
             </div>
@@ -3108,7 +3578,7 @@ class HomeAssistantSelfCard extends HTMLElement {
               <div class="m3-seg-item">
                 <div class="kv-sub" style="margin-bottom:5px">Entitas Unavailable:</div>
                 <div style="display:flex;gap:5px;flex-wrap:wrap">
-                  ${unavailList.slice(0, 8).map((eid) => `<span class="badge warn">${_esc(eid)}</span>`).join("")}
+                  ${unavailList.slice(0, 8).map((eid) => `<span class="badge warn clickable" data-action="more-info" data-entity="${_esc(eid)}" title="Klik untuk detail entitas">${_esc(eid)}</span>`).join("")}
                 </div>
               </div>
             ` : ""}
@@ -3133,19 +3603,21 @@ class HomeAssistantSelfCard extends HTMLElement {
     const baseUrl = _safeUrl(infoAttrs.base_url);
     const hasSup = Boolean(infoAttrs.supervisor_available);
 
+    const verMore = _moreInfoAttrs(data.coreVersion || data.systemInfo, "Klik untuk detail Versi Core");
+    const entMore = _moreInfoAttrs(data.entitiesTotal, "Klik untuk riwayat Total Entitas");
     const hostRows = [
-      ["Nama Instance", infoAttrs.location_name || "Home Assistant"],
-      ["Tipe Instalasi", infoAttrs.installation_type || "-"],
-      ["Versi Core", `${infoAttrs.core_version || "-"}${infoAttrs.latest_core_version && infoAttrs.latest_core_version !== infoAttrs.core_version ? ` → ${infoAttrs.latest_core_version}` : ""}`],
+      ["Nama Instance", infoAttrs.location_name || "Home Assistant", ""],
+      ["Tipe Instalasi", infoAttrs.installation_type || "-", ""],
+      ["Versi Core", `${infoAttrs.core_version || "-"}${infoAttrs.latest_core_version && infoAttrs.latest_core_version !== infoAttrs.core_version ? ` → ${infoAttrs.latest_core_version}` : ""}`, verMore],
     ];
-    if (infoAttrs.os_version) hostRows.push(["Versi HAOS", infoAttrs.os_version]);
-    if (infoAttrs.supervisor_version) hostRows.push(["Supervisor", infoAttrs.supervisor_version]);
-    if (infoAttrs.python_version) hostRows.push(["Python Runtime", infoAttrs.python_version]);
-    if (infoAttrs.arch) hostRows.push(["Arsitektur", infoAttrs.arch]);
-    if (infoAttrs.hostname) hostRows.push(["Hostname", infoAttrs.hostname]);
-    if (infoAttrs.kernel_version) hostRows.push(["Kernel Linux", infoAttrs.kernel_version]);
-    if (infoAttrs.timezone) hostRows.push(["Zona Waktu", infoAttrs.timezone]);
-    hostRows.push(["Perangkat / Area / Entitas", `${_num(entAttrs.devices_total, 0)} Perangkat • ${_num(entAttrs.areas_total, 0)} Area • ${_num(data.entitiesTotal && data.entitiesTotal.state, 0)} Entitas`]);
+    if (infoAttrs.os_version) hostRows.push(["Versi HAOS", infoAttrs.os_version, ""]);
+    if (infoAttrs.supervisor_version) hostRows.push(["Supervisor", infoAttrs.supervisor_version, ""]);
+    if (infoAttrs.python_version) hostRows.push(["Python Runtime", infoAttrs.python_version, ""]);
+    if (infoAttrs.arch) hostRows.push(["Arsitektur", infoAttrs.arch, ""]);
+    if (infoAttrs.hostname) hostRows.push(["Hostname", infoAttrs.hostname, `data-action="copy-text" data-value="${_esc(infoAttrs.hostname)}" data-label="Hostname" title="Klik untuk salin Hostname"`]);
+    if (infoAttrs.kernel_version) hostRows.push(["Kernel Linux", infoAttrs.kernel_version, ""]);
+    if (infoAttrs.timezone) hostRows.push(["Zona Waktu", infoAttrs.timezone, ""]);
+    hostRows.push(["Perangkat / Area / Entitas", `${_num(entAttrs.devices_total, 0)} Perangkat • ${_num(entAttrs.areas_total, 0)} Area • ${_num(data.entitiesTotal && data.entitiesTotal.state, 0)} Entitas`, entMore]);
 
     const powerAlert = this._restartCorePending
       ? {
@@ -3171,8 +3643,8 @@ class HomeAssistantSelfCard extends HTMLElement {
           ${baseUrl ? `<a class="mini-btn tonal" href="${_esc(baseUrl)}" target="_blank" rel="noopener noreferrer">Buka Instance ${_uiIconSvg("open")}</a>` : ""}
         </div>
         <div class="m3-seg-list">
-          ${hostRows.map(([k, v]) => `
-            <div class="m3-seg-item kv-seg">
+          ${hostRows.map(([k, v, extraAttr]) => `
+            <div class="m3-seg-item kv-seg${extraAttr ? " clickable" : ""}" ${extraAttr}>
               <span style="color:var(--md-sys-color-on-surface-variant)">${_esc(k)}</span>
               <strong>${_esc(v)}</strong>
             </div>
@@ -3185,7 +3657,7 @@ class HomeAssistantSelfCard extends HTMLElement {
           <div class="section-title"><span>Pembaruan Tersedia</span><span class="section-meta">${updatesList.length} Update</span></div>
           <div class="m3-seg-list">
             ${updatesList.slice(0, 8).map((u) => `
-              <div class="m3-seg-item kv-seg" data-action="more-info" data-entity="${_esc(u.entity_id)}">
+              <div class="m3-seg-item kv-seg clickable" data-action="more-info" data-entity="${_esc(u.entity_id)}">
                 <div>
                   <strong>${_esc(u.title)}</strong>
                   <div class="kv-sub">${_esc(u.installed || "-")} → ${_esc(u.latest || "-")}</div>
@@ -3271,6 +3743,15 @@ class HomeAssistantSelfCard extends HTMLElement {
     }));
   }
 
+  _copyText(val, label = "Teks") {
+    const text = String(val || "").trim();
+    if (!text) return;
+    if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    this._showToast(`${label} disalin: ${text}`);
+  }
+
   _callService(domain, service, data) {
     if (this._hass && typeof this._hass.callService === "function") {
       this._hass.callService(domain, service, data);
@@ -3285,6 +3766,11 @@ class HomeAssistantSelfCard extends HTMLElement {
     const eid = this._entryId();
     const basePayload = eid && eid !== "preview" ? { entry_id: eid } : {};
 
+    if (action === "copy-text" && target.dataset.value) {
+      this._copyText(target.dataset.value, target.dataset.label || "Teks");
+      return;
+    }
+
     if (action === "more-info" && target.dataset.entity) {
       if (!data._isPreview) {
         this._openMoreInfo(target.dataset.entity);
@@ -3295,14 +3781,14 @@ class HomeAssistantSelfCard extends HTMLElement {
     if (action === "tab" && target.dataset.tab) {
       this._activeTab = target.dataset.tab;
       this._renderTabBar();
-      this._applyLayoutVisibility();
+      this._applyLayoutVisibility(true);
       return;
     }
 
     if (action === "jump-tab" && target.dataset.tab) {
       this._activeTab = target.dataset.tab;
       this._renderTabBar();
-      this._applyLayoutVisibility();
+      this._applyLayoutVisibility(true);
       return;
     }
 
@@ -3311,7 +3797,7 @@ class HomeAssistantSelfCard extends HTMLElement {
       this._activeTab = "automations";
       this._renderTabBar();
       this._renderAutomationsSection(data);
-      this._applyLayoutVisibility();
+      this._applyLayoutVisibility(true);
       return;
     }
 
@@ -3545,6 +4031,18 @@ function _cleanDeviceLabel(rawName, fallbackModel = "Home Assistant") {
   return raw;
 }
 
+const _EDITOR_CHECKS = [
+  ["show_header", "Tampilkan Banner Header HA"],
+  ["show_header_status", "Badge Running/Offline Header"],
+  ["show_header_icon", "Emblem Ikon Cookie Header"],
+  ["show_header_banners", "Banner Alert Update/Error Header"],
+  ["show_automations", "Tab Otomasi, Integrasi & Add-on"],
+  ["show_storage_tab", "Tab Storage, Recorder DB & Log"],
+  ["show_system_tab", "Tab Sistem, Auto-Heal & Aksi"],
+  ["animations", "Animasi Spring M3"],
+  ["compact", "Mode Ringkas (Compact)"],
+];
+
 class HomeAssistantSelfCardEditor extends HTMLElement {
   constructor() {
     super();
@@ -3553,6 +4051,12 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
     this._hass = null;
     this._built = false;
     this._devicesFp = null;
+    this._dragSec = null;
+    this._dragHdr = null;
+    this._scrollSnap = null;
+    this._scrollSnapTs = 0;
+    this._scrollTimers = [];
+    this._cancelScrollLock = null;
     this._titleTimer = null;
   }
 
@@ -3561,10 +4065,11 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
       clearTimeout(this._titleTimer);
       this._titleTimer = null;
     }
+    this._cancelPendingScrollRestore();
   }
 
   setConfig(config) {
-    this._config = { ...DEFAULT_CONFIG, ...(config || {}) };
+    this._config = _normalizeConfig(config);
     this._ensureShell();
     this._sync();
   }
@@ -3575,13 +4080,167 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
     this._sync();
   }
 
+  _getScrollAncestors() {
+    const out = [];
+    let cur = this.parentElement || (typeof this.getRootNode === "function" ? this.getRootNode().host : null) || null;
+    let hops = 0;
+    while (cur && hops < 24) {
+      const sh = Number(cur.scrollHeight);
+      const ch = Number(cur.clientHeight);
+      const st = Number(cur.scrollTop);
+      if (Number.isFinite(sh) && Number.isFinite(ch) && sh > ch + 1 && Number.isFinite(st)) {
+        const isDocScroller = typeof document !== "undefined" && cur === document.scrollingElement;
+        let isScrollable = st > 0 || isDocScroller;
+        if (!isScrollable) {
+          if (typeof getComputedStyle === "function" && typeof window !== "undefined") {
+            try {
+              const oy = getComputedStyle(cur).overflowY;
+              if (oy === "auto" || oy === "scroll" || oy === "overlay") isScrollable = true;
+            } catch (_err) {
+              isScrollable = true;
+            }
+          } else {
+            isScrollable = true;
+          }
+        }
+        if (isScrollable) {
+          out.push({ el: cur, top: st });
+        }
+      }
+      if (cur.parentElement) {
+        cur = cur.parentElement;
+      } else if (typeof cur.getRootNode === "function") {
+        const rootNode = cur.getRootNode();
+        cur = rootNode && rootNode.host ? rootNode.host : null;
+      } else {
+        cur = null;
+      }
+      hops += 1;
+    }
+    return out;
+  }
+
+  _captureScrollPositions() {
+    const list = this._getScrollAncestors();
+    if (list.length > 0) {
+      this._scrollSnap = list;
+      this._scrollSnapTs = Date.now();
+    }
+  }
+
+  _cancelPendingScrollRestore() {
+    if (Array.isArray(this._scrollTimers)) {
+      for (const entry of this._scrollTimers) {
+        if (entry.kind === "raf" && typeof cancelAnimationFrame === "function") {
+          cancelAnimationFrame(entry.id);
+        } else if (entry.kind === "timeout") {
+          clearTimeout(entry.id);
+        }
+      }
+    }
+    this._scrollTimers = [];
+    if (typeof this._cancelScrollLock === "function") {
+      this._cancelScrollLock();
+      this._cancelScrollLock = null;
+    }
+  }
+
+  _scheduleScrollRestore() {
+    const snap = Array.isArray(this._scrollSnap) && this._scrollSnap.length > 0 ? this._scrollSnap : null;
+    if (!snap) return;
+    this._cancelPendingScrollRestore();
+
+    const applySnap = () => {
+      for (const item of snap) {
+        if (item.el && Number.isFinite(item.top) && Math.abs((Number(item.el.scrollTop) || 0) - item.top) > 1) {
+          item.el.scrollTop = item.top;
+        }
+      }
+    };
+
+    applySnap();
+    Promise.resolve().then(applySnap);
+
+    const onUserScroll = () => {
+      this._cancelPendingScrollRestore();
+      this._scrollSnap = null;
+    };
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("wheel", onUserScroll, { passive: true, once: true });
+      window.addEventListener("touchmove", onUserScroll, { passive: true, once: true });
+      this._cancelScrollLock = () => {
+        window.removeEventListener("wheel", onUserScroll);
+        window.removeEventListener("touchmove", onUserScroll);
+      };
+    }
+
+    if (typeof requestAnimationFrame === "function") {
+      const r1 = requestAnimationFrame(() => {
+        applySnap();
+        const r2 = requestAnimationFrame(() => applySnap());
+        this._scrollTimers.push({ kind: "raf", id: r2 });
+      });
+      this._scrollTimers.push({ kind: "raf", id: r1 });
+    }
+    const t1 = setTimeout(() => {
+      applySnap();
+      this._cancelPendingScrollRestore();
+    }, 90);
+    this._scrollTimers.push({ kind: "timeout", id: t1 });
+  }
+
   _emit(updated) {
+    if (!this._scrollSnap || (Date.now() - (this._scrollSnapTs || 0)) > 400) {
+      this._captureScrollPositions();
+    }
     this._config = updated;
     this.dispatchEvent(new CustomEvent("config-changed", {
       detail: { config: updated },
       bubbles: true,
       composed: true,
     }));
+    this._scheduleScrollRestore();
+  }
+
+  _moveSection(secKey, dir) {
+    const cur = Array.isArray(this._config.section_order) && this._config.section_order.length
+      ? [...this._config.section_order]
+      : [...DEFAULT_SECTION_ORDER];
+    const idx = cur.indexOf(secKey);
+    const targetIdx = idx + dir;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= cur.length) return;
+    cur.splice(idx, 1);
+    cur.splice(targetIdx, 0, secKey);
+    this._emit({ ...this._config, section_order: cur });
+    this._sync();
+  }
+
+  _reorderSection(dragKey, dropKey) {
+    if (!dragKey || !dropKey || dragKey === dropKey) return;
+    const cur = Array.isArray(this._config.section_order) && this._config.section_order.length
+      ? [...this._config.section_order]
+      : [...DEFAULT_SECTION_ORDER];
+    const fromIdx = cur.indexOf(dragKey);
+    const toIdx = cur.indexOf(dropKey);
+    if (fromIdx < 0 || toIdx < 0) return;
+    cur.splice(fromIdx, 1);
+    cur.splice(toIdx, 0, dragKey);
+    this._emit({ ...this._config, section_order: cur });
+    this._sync();
+  }
+
+  _reorderHeaderItem(dragKey, dropKey) {
+    if (!dragKey || !dropKey || dragKey === dropKey) return;
+    const cur = Array.isArray(this._config.header_items)
+      ? [...this._config.header_items]
+      : [...DEFAULT_HEADER_ITEMS];
+    const fromIdx = cur.indexOf(dragKey);
+    const toIdx = cur.indexOf(dropKey);
+    if (fromIdx < 0 || toIdx < 0) return;
+    cur.splice(fromIdx, 1);
+    cur.splice(toIdx, 0, dragKey);
+    this._emit({ ...this._config, header_items: cur });
+    this._sync();
   }
 
   _devices() {
@@ -3604,19 +4263,12 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
   _ensureShell() {
     if (this._built) return;
     this._built = true;
-    const toggleDefs = [
-      ["animations", "Animasi Spring M3"],
-      ["show_resources", "Gauge CPU, RAM & Storage"],
-      ["show_network", "Traffic Jaringan & Event Bus"],
-      ["show_storage", "Slot Sistem & Status Subsistem"],
-      ["show_automations", "Daftar & Kontrol Otomasi"],
-      ["compact", "Mode Ringkas (Compact)"],
-    ];
 
     this.shadowRoot.innerHTML = `
       <style>
         :host {
           display: block;
+          overflow-anchor: none;
           --md-ed-primary: var(--primary-color, #038fc7);
           --md-ed-primary-filled: var(--md-ed-primary);
           --md-ed-surface: var(--ha-card-background, var(--card-background-color, #ffffff));
@@ -3627,14 +4279,15 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
           --md-ed-outline: color-mix(in srgb, var(--md-ed-text) 38%, transparent);
         }
         .ed {
-          display: flex; flex-direction: column; gap: 12px; padding: 4px 0;
+          display: flex; flex-direction: column; gap: 9px; padding: 4px 0;
+          overflow-anchor: none;
           font-family: "Roboto Flex", "Google Sans", Roboto, "Liberation Sans", Arial, system-ui, sans-serif;
           color: var(--md-ed-text);
         }
         .ed-field {
           background: var(--md-ed-container);
           border-radius: 14px 14px 4px 4px;
-          padding: 8px 12px 6px 12px;
+          padding: 7px 11px 5px 11px;
           border-bottom: 1.5px solid var(--md-ed-outline);
           transition: border-color 150ms ease, background-color 150ms ease;
           min-width: 0;
@@ -3663,16 +4316,51 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
         .ed-sec-lbl {
           font-size: 12px; font-weight: 800; color: var(--md-ed-text); margin-top: 2px;
         }
-        .checks { display: flex; flex-direction: column; gap: 3px; }
+        .ed-sec-sub {
+          font-size: 11px; font-weight: 500; color: var(--md-ed-muted);
+          margin-top: -5px; margin-bottom: 2px; line-height: 1.35;
+        }
+        .ed-chip-grid {
+          display: flex; flex-wrap: wrap; gap: 5px; overflow-anchor: none;
+        }
+        .ed-chip {
+          display: inline-flex; align-items: center; gap: 5px;
+          padding: 5px 10px; border-radius: 9999px;
+          border: 1px solid var(--md-ed-outline);
+          background: var(--md-ed-surface);
+          color: var(--md-ed-text);
+          font-family: inherit; font-size: 11.5px; font-weight: 600;
+          cursor: pointer; user-select: none;
+          transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+        }
+        .ed-chip:hover { background: var(--md-ed-container); }
+        .ed-chip:active { transform: scale(0.95); }
+        .ed-chip.is-selected {
+          background: color-mix(in srgb, var(--md-ed-primary) 20%, var(--md-ed-surface));
+          border-color: var(--md-ed-primary);
+          color: var(--md-ed-text);
+          font-weight: 700;
+        }
+        .ed-chip-ico {
+          display: inline-flex; align-items: center; justify-content: center;
+          width: 0; overflow: hidden; color: var(--md-ed-primary);
+          transition: width 150ms ease;
+        }
+        .ed-chip.is-selected .ed-chip-ico { width: 13px; }
+        .checks { display: flex; flex-direction: column; gap: 3px; overflow-anchor: none; }
         .chk {
+          position: relative; overflow: hidden;
           display: flex; align-items: center; justify-content: space-between; gap: 10px;
           font-size: 12.5px; font-weight: 600; cursor: pointer;
-          padding: 10px 14px; border-radius: 6px;
+          padding: 8px 12px; border-radius: 6px;
           background: var(--md-ed-container); color: var(--md-ed-text);
         }
         .chk:first-child { border-top-left-radius: 22px; border-top-right-radius: 22px; }
         .chk:last-child { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
-        .chk input[type="checkbox"] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+        .chk input[type="checkbox"],
+        .sec-sw-wrap input[type="checkbox"] {
+          position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none;
+        }
         .ed-sw-track {
           position: relative; width: 46px; height: 28px; border-radius: 9999px; flex-shrink: 0;
           background: var(--md-ed-container-high); border: 2px solid var(--md-ed-outline);
@@ -3685,12 +4373,47 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
           transform: translateX(5px);
           transition: transform 320ms cubic-bezier(0.42, 1.67, 0.21, 0.90), width 250ms ease, height 250ms ease;
         }
-        .chk.is-checked .ed-sw-track { background: var(--md-ed-primary-filled); border-color: var(--md-ed-primary-filled); }
-        .chk.is-checked .ed-sw-thumb {
+        .chk.is-checked .ed-sw-track,
+        .sec-sw-wrap.is-checked .ed-sw-track { background: var(--md-ed-primary-filled); border-color: var(--md-ed-primary-filled); }
+        .chk.is-checked .ed-sw-thumb,
+        .sec-sw-wrap.is-checked .ed-sw-thumb {
           width: 20px; height: 20px; background: #ffffff;
           color: var(--md-ed-primary);
           transform: translateX(20px);
         }
+        .ed-sec-list { display: flex; flex-direction: column; gap: 3px; overflow-anchor: none; }
+        .sec-sort-row {
+          display: flex; align-items: center; gap: 8px;
+          padding: 6px 10px; border-radius: 6px;
+          background: var(--md-ed-container); color: var(--md-ed-text);
+          font-size: 12.5px; font-weight: 600;
+          transition: background-color 150ms ease, opacity 150ms ease;
+        }
+        .sec-sort-row.is-first { border-top-left-radius: 22px; border-top-right-radius: 22px; }
+        .sec-sort-row.is-last { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+        .sec-sort-row.is-dragging { opacity: 0.45; }
+        .sec-sort-row.drag-over { outline: 2px dashed var(--md-ed-primary); outline-offset: -2px; background: var(--md-ed-container-high); }
+        .sec-drag-handle { display: inline-flex; align-items: center; color: var(--md-ed-muted); cursor: grab; flex-shrink: 0; }
+        .sec-drag-handle .ui-ico { width: 16px; height: 16px; }
+        .sec-sort-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .sec-sort-actions { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+        .sec-move-btn {
+          width: 26px; height: 26px; border-radius: 9999px; border: 1px solid var(--md-ed-outline);
+          background: var(--md-ed-surface); color: var(--md-ed-text); font-size: 12px; font-weight: 800;
+          display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+          transition: background-color 150ms ease, border-color 150ms ease;
+        }
+        .sec-move-btn:hover:not(:disabled) { border-color: var(--md-ed-primary); background: var(--md-ed-container-high); }
+        .sec-move-btn:disabled { opacity: 0.3; cursor: default; }
+        .sec-sw-wrap { display: inline-flex; align-items: center; cursor: pointer; position: relative; overflow: hidden; }
+        .ed-chip.is-dragging { opacity: 0.45; }
+        .ed-chip.drag-over { outline: 2px dashed var(--md-ed-primary); outline-offset: 1px; }
+        .ed-mod-hint {
+          font-size: 11px; color: var(--md-ed-primary); font-weight: 700;
+          background: color-mix(in srgb, var(--md-ed-primary) 12%, var(--md-ed-surface));
+          padding: 8px 12px; border-radius: 12px; line-height: 1.35;
+        }
+        .ed-mod-hint.hidden { display: none; }
       </style>
       <div class="ed">
         <div class="ed-field">
@@ -3702,6 +4425,15 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
           <select id="ed-dev">
             <option value="">Otomatis (Instance Pertama)</option>
           </select>
+        </div>
+        <div class="ed-field">
+          <label for="ed-card-mode">Mode Card (Lengkap / Modular per Bagian)</label>
+          <select id="ed-card-mode">
+            ${Object.entries(CARD_MODES).map(([k, lbl]) => `<option value="${_esc(k)}">${_esc(lbl)}</option>`).join("")}
+          </select>
+        </div>
+        <div id="ed-mod-hint" class="ed-mod-hint hidden">
+          Mode modular aktif: tambahkan beberapa card dengan mode berbeda lalu seret bebas (drag &amp; drop) pada Dashboard Home Assistant.
         </div>
         <div class="grid-2">
           <div class="ed-field">
@@ -3758,9 +4490,39 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
           <label for="ed-max">Maksimal Item Ditampilkan</label>
           <input id="ed-max" type="number" min="1" max="80" />
         </div>
-        <div class="ed-sec-lbl">Opsi Tampilan & Animasi M3</div>
+        <div class="ed-sec-lbl">Chip Info Header</div>
+        <div class="ed-sec-sub">Klik untuk pilih &amp; seret (drag &amp; drop) untuk mengatur urutan chip pada header</div>
+        <div class="ed-chip-grid" id="ed-header-chips">
+          ${HEADER_CHIP_DEFS.map(([k, lbl]) => `
+            <button type="button" class="ed-chip" id="hdr-chip-${k}" data-hdr-item="${k}" draggable="true">
+              <span class="ed-chip-ico" id="hdr-chip-ico-${k}"></span>
+              <span>${_esc(lbl)}</span>
+            </button>
+          `).join("")}
+        </div>
+        <div class="ed-sec-lbl">Susunan &amp; Tampilkan Bagian Ringkasan</div>
+        <div class="ed-sec-sub">Seret baris (drag &amp; drop) atau klik ↑ / ↓ untuk pindah posisi, lalu toggle tampil/sembunyi</div>
+        <div class="ed-sec-list" id="ed-section-list">
+          ${OVERVIEW_SECTIONS.map(([k, showKey, lbl]) => `
+            <div class="sec-sort-row" id="sec-row-${k}" data-sec-key="${k}" draggable="true">
+              <span class="sec-drag-handle" title="Seret untuk urutkan">${_uiIconSvg("drag")}</span>
+              <span class="sec-sort-label">${_esc(lbl)}</span>
+              <div class="sec-sort-actions">
+                <button type="button" class="sec-move-btn" id="sec-up-${k}" data-move-sec="${k}" data-dir="-1" title="Geser naik" aria-label="Geser naik">&#8593;</button>
+                <button type="button" class="sec-move-btn" id="sec-down-${k}" data-move-sec="${k}" data-dir="1" title="Geser turun" aria-label="Geser turun">&#8595;</button>
+                <label class="sec-sw-wrap" id="chk-row-${showKey}">
+                  <input id="chk-inp-${showKey}" type="checkbox" data-key="${showKey}" />
+                  <span class="ed-sw-track">
+                    <span class="ed-sw-thumb" id="chk-thumb-${showKey}"></span>
+                  </span>
+                </label>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+        <div class="ed-sec-lbl">Opsi Global, Header &amp; Animasi M3</div>
         <div class="checks">
-          ${toggleDefs.map(([k, lbl]) => `
+          ${_EDITOR_CHECKS.map(([k, lbl]) => `
             <label class="chk" id="chk-row-${k}">
               <span>${lbl}</span>
               <input id="chk-inp-${k}" type="checkbox" data-key="${k}" />
@@ -3774,6 +4536,20 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
     `;
 
     const root = this.shadowRoot;
+    root.addEventListener("pointerdown", () => this._captureScrollPositions());
+    for (const id of ["ed-title", "ed-max"]) {
+      const inp = root.getElementById(id);
+      if (inp) {
+        for (const evName of ["keydown", "keyup", "keypress"]) {
+          inp.addEventListener(evName, (e) => {
+            if (e.key !== "Escape" && typeof e.stopPropagation === "function") {
+              e.stopPropagation();
+            }
+          });
+        }
+      }
+    }
+
     const titleEl = root.getElementById("ed-title");
     titleEl.addEventListener("input", () => {
       if (this._titleTimer) clearTimeout(this._titleTimer);
@@ -3794,33 +4570,50 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
       }
     });
     root.getElementById("ed-dev").addEventListener("change", (e) => {
-      this._emit({ ...this._config, device_id: e.target.value });
+      this._emit({ ...this._config, device_id: e.target ? e.target.value : "" });
+    });
+    root.getElementById("ed-card-mode").addEventListener("change", (e) => {
+      this._emit({ ...this._config, card_mode: e.target ? e.target.value : "full" });
+      this._sync();
     });
     root.getElementById("ed-layout").addEventListener("change", (e) => {
-      this._emit({ ...this._config, layout: e.target.value });
+      this._emit({ ...this._config, layout: e.target ? e.target.value : "tabbed" });
     });
     root.getElementById("ed-tab").addEventListener("change", (e) => {
-      this._emit({ ...this._config, default_tab: e.target.value });
+      this._emit({ ...this._config, default_tab: e.target ? e.target.value : "overview" });
     });
     root.getElementById("ed-color-theme").addEventListener("change", (e) => {
-      this._emit({ ...this._config, color_theme: e.target.value });
+      this._emit({ ...this._config, color_theme: e.target ? e.target.value : "auto" });
       this._sync();
     });
     root.getElementById("ed-theme-mode").addEventListener("change", (e) => {
-      this._emit({ ...this._config, theme_mode: e.target.value });
+      this._emit({ ...this._config, theme_mode: e.target ? e.target.value : "auto" });
       this._sync();
     });
     root.getElementById("ed-net-style").addEventListener("change", (e) => {
-      this._emit({ ...this._config, network_style: e.target.value });
+      this._emit({ ...this._config, network_style: e.target ? e.target.value : "fiber" });
       this._sync();
     });
     root.getElementById("ed-net-speed").addEventListener("change", (e) => {
-      this._emit({ ...this._config, network_speed_mode: e.target.value });
+      this._emit({ ...this._config, network_speed_mode: e.target ? e.target.value : "realtime" });
       this._sync();
     });
-    root.getElementById("ed-max").addEventListener("change", (e) => {
-      this._emit({ ...this._config, max_items: Math.max(1, Number(e.target.value || 12)) });
+
+    const maxEl = root.getElementById("ed-max");
+    maxEl.addEventListener("input", (e) => {
+      const raw = e.target ? e.target.value : maxEl.value;
+      if (raw === "" || raw === null || raw === undefined) return;
+      const n = Number(raw);
+      if (Number.isFinite(n)) {
+        this._emit({ ...this._config, max_items: Math.max(1, n) });
+      }
     });
+    maxEl.addEventListener("change", (e) => {
+      const raw = e.target ? e.target.value : maxEl.value;
+      const n = Number(raw);
+      this._emit({ ...this._config, max_items: Math.max(1, Number.isFinite(n) && raw !== "" ? n : 12) });
+    });
+
     root.querySelectorAll("input[type='checkbox']").forEach((el) => {
       el.addEventListener("change", (e) => {
         const key = e.target.dataset.key;
@@ -3828,6 +4621,82 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
         this._sync();
       });
     });
+
+    for (const [k] of HEADER_CHIP_DEFS) {
+      const chipBtn = root.getElementById(`hdr-chip-${k}`);
+      if (!chipBtn) continue;
+      chipBtn.addEventListener("click", () => {
+        const cur = Array.isArray(this._config.header_items)
+          ? [...this._config.header_items]
+          : [...DEFAULT_HEADER_ITEMS];
+        const next = cur.includes(k) ? cur.filter((item) => item !== k) : [...cur, k];
+        this._emit({ ...this._config, header_items: next });
+        this._sync();
+      });
+      chipBtn.addEventListener("dragstart", (e) => {
+        this._dragHdr = k;
+        chipBtn.classList.add("is-dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", k);
+        }
+      });
+      chipBtn.addEventListener("dragover", (e) => {
+        if (!this._dragHdr || this._dragHdr === k) return;
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        chipBtn.classList.add("drag-over");
+      });
+      chipBtn.addEventListener("dragleave", () => chipBtn.classList.remove("drag-over"));
+      chipBtn.addEventListener("drop", (e) => {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        chipBtn.classList.remove("drag-over");
+        const dragKey = this._dragHdr;
+        this._dragHdr = null;
+        this._reorderHeaderItem(dragKey, k);
+      });
+      chipBtn.addEventListener("dragend", () => {
+        this._dragHdr = null;
+        chipBtn.classList.remove("is-dragging");
+      });
+    }
+
+    for (const [k] of OVERVIEW_SECTIONS) {
+      const upBtn = root.getElementById(`sec-up-${k}`);
+      if (upBtn) upBtn.addEventListener("click", () => this._moveSection(k, -1));
+      const dnBtn = root.getElementById(`sec-down-${k}`);
+      if (dnBtn) dnBtn.addEventListener("click", () => this._moveSection(k, 1));
+      const row = root.getElementById(`sec-row-${k}`);
+      if (!row) continue;
+      row.addEventListener("dragstart", (e) => {
+        if (e.target && e.target.closest && e.target.closest("button, label, input")) {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          return;
+        }
+        this._dragSec = k;
+        row.classList.add("is-dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", k);
+        }
+      });
+      row.addEventListener("dragover", (e) => {
+        if (!this._dragSec || this._dragSec === k) return;
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        row.classList.add("drag-over");
+      });
+      row.addEventListener("dragleave", () => row.classList.remove("drag-over"));
+      row.addEventListener("drop", (e) => {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        row.classList.remove("drag-over");
+        const dragKey = this._dragSec;
+        this._dragSec = null;
+        this._reorderSection(dragKey, k);
+      });
+      row.addEventListener("dragend", () => {
+        this._dragSec = null;
+        row.classList.remove("is-dragging");
+      });
+    }
   }
 
   _sync() {
@@ -3855,6 +4724,14 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
       const nextDev = c.device_id || "";
       if (active !== devEl && devEl.value !== nextDev) devEl.value = nextDev;
     }
+
+    const cardModeEl = root.getElementById("ed-card-mode");
+    const nextCardMode = CARD_MODES[c.card_mode] ? c.card_mode : "full";
+    if (cardModeEl && active !== cardModeEl && cardModeEl.value !== nextCardMode) {
+      cardModeEl.value = nextCardMode;
+    }
+    const modHintEl = root.getElementById("ed-mod-hint");
+    if (modHintEl) modHintEl.classList.toggle("hidden", nextCardMode === "full");
 
     const layoutEl = root.getElementById("ed-layout");
     if (layoutEl && active !== layoutEl) {
@@ -3903,7 +4780,58 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
     }
 
     const checkSvg = '<svg width="12" height="12" viewBox="0 0 24 24"><path d="M9.55 17.65 4.9 13l1.4-1.4 3.25 3.25 7.45-7.45 1.4 1.4-8.85 8.85Z" fill="currentColor"/></svg>';
-    for (const k of ["animations", "show_resources", "show_network", "show_storage", "show_automations", "compact"]) {
+    const hdrList = Array.isArray(c.header_items) ? c.header_items : DEFAULT_HEADER_ITEMS;
+    const activeItems = new Set(hdrList);
+    HEADER_CHIP_DEFS.forEach(([k], defIdx) => {
+      const selected = activeItems.has(k);
+      const chipBtn = root.getElementById(`hdr-chip-${k}`);
+      if (chipBtn) {
+        chipBtn.classList.toggle("is-selected", selected);
+        const ordStr = String(selected ? hdrList.indexOf(k) : (99 + defIdx));
+        if (chipBtn.style && chipBtn.style.order !== ordStr) {
+          chipBtn.style.order = ordStr;
+          if (typeof chipBtn.style.setProperty === "function") chipBtn.style.setProperty("order", ordStr);
+        }
+      }
+      const chipIco = root.getElementById(`hdr-chip-ico-${k}`);
+      if (chipIco && chipIco.innerHTML !== (selected ? checkSvg : "")) {
+        chipIco.innerHTML = selected ? checkSvg : "";
+      }
+    });
+
+    const secOrder = Array.isArray(c.section_order) && c.section_order.length
+      ? c.section_order
+      : DEFAULT_SECTION_ORDER;
+    secOrder.forEach((secKey, idx) => {
+      const row = root.getElementById(`sec-row-${secKey}`);
+      const ordStr = String(idx);
+      if (row) {
+        row.classList.toggle("is-first", idx === 0);
+        row.classList.toggle("is-last", idx === secOrder.length - 1);
+        if (row.style && row.style.order !== ordStr) {
+          row.style.order = ordStr;
+          if (typeof row.style.setProperty === "function") row.style.setProperty("order", ordStr);
+        }
+      }
+      const upBtn = root.getElementById(`sec-up-${secKey}`);
+      const dnBtn = root.getElementById(`sec-down-${secKey}`);
+      const upDis = idx === 0;
+      const dnDis = idx === secOrder.length - 1;
+      if (upBtn && active === upBtn && upDis && dnBtn && !dnDis && typeof dnBtn.focus === "function") {
+        dnBtn.focus({ preventScroll: true });
+      }
+      if (dnBtn && active === dnBtn && dnDis && upBtn && !upDis && typeof upBtn.focus === "function") {
+        upBtn.focus({ preventScroll: true });
+      }
+      if (upBtn && upBtn.disabled !== upDis) upBtn.disabled = upDis;
+      if (dnBtn && dnBtn.disabled !== dnDis) dnBtn.disabled = dnDis;
+    });
+
+    const allToggleKeys = [
+      ..._EDITOR_CHECKS.map(([k]) => k),
+      ...OVERVIEW_SECTIONS.map(([, showKey]) => showKey),
+    ];
+    for (const k of allToggleKeys) {
       const checked = k === "compact" ? Boolean(c[k]) : (c[k] !== false);
       const inp = root.getElementById(`chk-inp-${k}`);
       if (inp) inp.checked = checked;
