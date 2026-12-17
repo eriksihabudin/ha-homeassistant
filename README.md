@@ -5,7 +5,7 @@
 # Home Assistant Self — Integrasi & Command Center Card
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-1.1.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-homeassistant)
+[![Version](https://img.shields.io/badge/Version-1.2.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-homeassistant)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*zero external dependencies*) untuk memantau dan mengelola **Home Assistant itu sendiri langsung dari dalam Home Assistant** — mendukung mode **Local Self-Monitor (1-klik tanpa password/token)** pada instance yang sedang berjalan maupun mode **Remote REST API** untuk memantau server Home Assistant lain di jaringan Anda.
@@ -39,7 +39,7 @@ Integrasi **100% lokal** (*zero external dependencies*) untuk memantau dan menge
 
 ---
 
-## 🧩 Struktur & Kategori Entitas Home Assistant (`v1.1.0`)
+## 🧩 Struktur & Kategori Entitas Home Assistant (`v1.2.0`)
 
 Domain integrasi menggunakan **`ha_self`** (tidak menimpa domain bawaan `homeassistant`). Entitas opsional (seperti `CPU: Temperature` dan `Add-ons: Running` / kontrol Add-on) hanya dibuat otomatis apabila tersedia di host agar dashboard bersih tanpa entitas `Unknown`.
 
@@ -85,15 +85,17 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install/update dan restart Home Assistant, lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Home Assistant Command Center Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ha_self/homeassistant-card.js?v=1.1.0` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ha_self/homeassistant-card.js?v=1.2.0` dengan tipe `module`.
 
-### Fitur Utama Card (`v1.1.0` — Modular M3 Expressive Architecture)
-- **Card Modular per Bagian (`card_mode`) & Drag-and-Drop Dashboard:** Selain mode **Lengkap**, setiap bagian kini dapat dipasang sebagai **mini-card terpisah** (`header`, `resources`, `network`, `bays`, `stats`, `automations`, `storage`, `system`) lengkap dengan ukuran grid adaptif sehingga bebas diseret dan dipindah-pindahkan (*drag & drop*) pada Grid/Sections Dashboard Home Assistant.
-- **Drag & Drop Urutan Bagian & Chip Header + Kontrol Tampil/Sembunyi Penuh:** Atur ulang susunan **4 bagian Ringkasan** (`section_order` lewat *drag & drop* maupun tombol `↑`/`↓`) serta pilih & urutkan hingga **19 Chip Info Header** (`header_items`), dilengkapi sakelar tampil/sembunyi untuk **setiap elemen** (`show_header`, `show_header_status`, `show_header_icon`, `show_header_banners`, `show_resources`, `show_network`, `show_storage`, `show_stats`, `show_automations`, `show_storage_tab`, `show_system_tab`).
-- **Klik Kartu & Chip → Grafik & Riwayat HA (`hass-more-info`):** Ketuk **CPU**, **Memori**, **Storage**, **Download**, **Upload**, chip metrik, chip header, modul **Slot Sistem** (`Detail HA`), item **Otomasi** (`Detail & Trace`), atau item **Update** untuk membuka dialog riwayat & kontrol bawaan Home Assistant; ketuk chip **Hostname** untuk menyalin cepat.
-- **Harmoni Tema Home Assistant & 8 Preset Warna:** Hierarki netral *Surface Container* M3 dengan 8 pilihan **Tema Warna** (`Auto (HA)`, `HA Sky Blue`, `ZimaOS Blue`, `Teal Ocean`, `Violet`, `Warm Amber`, `Rose Coral`, `Monochrome`) serta **Mode Tema** (`Otomatis`, `Gelap`, `Terang`) dan CSS *Container Queries* responsif di semua lebar kolom.
-- **6 Gaya Network Flow Bridge & Animasi Real-Time:** Pemilih visual `network_style` (**Fiber-Optic**, **Ethernet**, **Spectrum**, **Rail + Pill**, **Wavy M3**, atau **Sembunyikan**) serta `network_speed_mode` (**Realtime** via Web Animations `playbackRate`, **Konstan**, atau **Statis**) lengkap dengan grafik sparkline & laju `evt/mnt`.
-- **Filled M3 Visual Editor Bebas Scroll-Jump:** Mendukung pengetikan stabil dan menjaga posisi gulir dialog Home Assistant saat mengatur switch, chip, maupun posisi bagian.
+### Fitur Utama Card (`v1.2.0` — Modular & Kustomisasi Penuh Per-Chip + Universal Detail Popup)
+- **Kustomisasi Penuh Per-Individu (Klik & Drag-and-Drop):** Atur tampil/sembunyi dan urutan per item untuk seluruh kelompok chip & tile langsung dari Visual Editor (lengkap dengan tombol cepat **Default** & **Kosongkan**):
+  - **21 Chip Info Header (`header_items`):** tipe instalasi, versi Core, uptime Core/Host, HAOS, Python, Hostname (klik salin), CPU %, suhu, RAM %, storage %, ruang bebas, DB, traffic, event, entitas, integrasi, update, add-on, backup, dan log.
+  - **19 Chip Sensor & Sumber Daya (`resource_chips`):** kontrol penuh baris chip di bawah gauge CPU/RAM/Storage maupun mode mini-card terpisah (`card_mode: chips`).
+  - **7 Tile Ringkasan Cepat (`stat_items`) & 4 Modul Slot Sistem HA (`bay_items`):** pilih tile statistik & modul subsistem yang ingin ditampilkan dan seret urutannya.
+  - **Badge Judul Bagian (`section_badges`):** pilih tampil/sembunyi badge kanan (`Uptime`, `Interface & Event`, `Hint Klik Modul`).
+- **Card Modular per Bagian (`card_mode`) & Susunan Bagian (`section_order`):** Selain mode **Lengkap**, setiap bagian dapat dipasang sebagai mini-card bebas drag-and-drop di Dashboard (`header`, `resources`, `chips`, `network`, `bays`, `stats`, `automations`, `storage`, `system`), atau diurutkan ulang lewat `section_order` (`↑`/`↓` dan drag-and-drop).
+- **Popup Detail & Riwayat HA (`hass-more-info`) Menyeluruh:** Ketuk kartu **CPU**, **Memori**, **Storage**, **Download**, **Upload**, **Network Bridge**, **Emblem Header**, semua **chip header & sensor**, tiap partisi **Volume Storage**, **Recorder DB**, **Backup**, baris **Informasi Runtime Sistem**, **Supervisor Health**, **Auto-Heal**, modul **Slot Sistem (`Detail HA`)**, **Otomasi (`Detail & Trace`)**, **Add-on (`Detail HA`)**, dan **Integrasi (`Riwayat Integrasi`)** untuk membuka dialog grafik & riwayat resmi Home Assistant.
+- **Harmoni Tema Home Assistant, 6 Flow Bridge & Scroll-Safe Editor:** 8 preset warna M3 Expressive, *Container Queries* responsif, 6 gaya animasi traffic realtime (`playbackRate`), serta Visual Editor bebas *scroll-jump*.
 
 ### Opsi Konfigurasi YAML Card
 ```yaml
@@ -115,6 +117,27 @@ header_items:
   - install_type
   - core_version
   - uptime
+resource_chips:
+  - cpu_temp
+  - core_memory
+  - db_size
+  - event_rate
+  - entities
+  - log_issues
+stat_items:
+  - automations
+  - integrations
+  - unavailable
+  - updates
+bay_items:
+  - config_storage
+  - recorder_db
+  - integrations_core
+  - backups_logs
+section_badges:
+  - resources_uptime
+  - network_meta
+  - bays_hint
 section_order:
   - resources
   - network
@@ -135,7 +158,7 @@ max_items: 12
 | :--- | :--- | :--- |
 | `title` | *otomatis* | Judul header card (kosongkan untuk memakai nama instance HA). |
 | `device_id` | *otomatis* | ID perangkat Home Assistant Self di HA (opsional jika hanya ada 1 instance). |
-| `card_mode` | `full` | Tampilkan card penuh (`full`) atau **mini-card modular** (`header`, `resources`, `network`, `bays`, `stats`, `automations`, `storage`, `system`). |
+| `card_mode` | `full` | Tampilkan card penuh (`full`) atau **mini-card modular** (`header`, `resources`, `chips`, `network`, `bays`, `stats`, `automations`, `storage`, `system`). |
 | `color_theme` | `auto` | Preset aksen warna: `auto`, `ha_blue`, `zimaos`, `teal`, `violet`, `amber`, `rose`, `monochrome`. |
 | `theme_mode` | `auto` | Mode terang/gelap: `auto`, `dark`, atau `light`. |
 | `network_style` | `fiber` | Gaya bridge trafik jaringan: `fiber`, `ethernet`, `spectrum`, `rail`, `wavy`, atau `none`. |
@@ -147,12 +170,16 @@ max_items: 12
 | `show_header_status` | `true` | Tampilkan pill status `Running` / `Safe Mode` / `Offline`. |
 | `show_header_icon` | `true` | Tampilkan emblem animasi ikon Home Assistant. |
 | `show_header_banners` | `true` | Tampilkan banner alert Update / Integrasi Bermasalah di header. |
-| `header_items` | `[install_type, core_version, uptime]` | Daftar & urutan chip info header: `install_type`, `core_version`, `uptime`, `host_uptime`, `os_version`, `python`, `hostname`, `cpu`, `cpu_temp`, `memory`, `storage`, `db_size`, `traffic`, `events`, `entities`, `integrations`, `updates`, `backups`, `logs`. |
+| `header_items` | `[install_type, core_version, uptime]` | Daftar & urutan chip info header (21 metrik tersedia, bisa diklik & *drag-and-drop*). |
+| `resource_chips` | `[cpu_temp, core_memory, db_size, event_rate, entities, log_issues]` | Daftar & urutan chip sensor/runtime di bawah Sumber Daya maupun di `card_mode: chips` (19 opsi). |
+| `stat_items` | `[automations, integrations, unavailable, updates]` | Daftar & urutan tile pada Ringkasan Stat (`automations`, `integrations`, `unavailable`, `updates`, `backups`, `addons`, `logs`). |
+| `bay_items` | `[config_storage, recorder_db, integrations_core, backups_logs]` | Daftar & urutan modul pada **Slot Sistem HA** (`config_storage`, `recorder_db`, `integrations_core`, `backups_logs`). |
+| `section_badges` | `[resources_uptime, network_meta, bays_hint]` | Pill/badge info kanan pada judul Sumber Daya, Traffic Jaringan, dan Slot Sistem HA. |
 | `section_order` | `[resources, network, bays, stats]` | Urutan tampil bagian Ringkasan (ubah lewat *drag & drop* atau `↑`/`↓` di Visual Editor). |
 | `show_resources` | `true` | Tampilkan gauge CPU, Memori, dan Storage. |
 | `show_network` | `true` | Tampilkan grafik sparkline Download/Upload & bridge jaringan. |
 | `show_storage` | `true` | Tampilkan modul Slot Sistem HA interaktif di tab Ringkasan. |
-| `show_stats` | `true` | Tampilkan 4 tile statistik ringkasan cepat. |
+| `show_stats` | `true` | Tampilkan tile statistik ringkasan cepat. |
 | `show_automations` | `true` | Tampilkan tab Otomasi, Integrasi, dan Add-on. |
 | `show_storage_tab` | `true` | Tampilkan tab Storage, Recorder DB, Backup, dan System Log. |
 | `show_system_tab` | `true` | Tampilkan tab Informasi Runtime, Auto-Heal, Update & Aksi. |

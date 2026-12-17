@@ -650,6 +650,233 @@ assert.equal(bayWrites, 0);
 assert.ok(diffSr.getElementById("sec-header").innerHTML.includes("Home Assistant OS"));
 assert.ok(diffSr.getElementById("tab-bar").innerHTML.includes("ringkasan") || !diffSr.getElementById("tab-bar").innerHTML.includes("Otomasi"));
 
+assert.ok(!sr.getElementById("card-root").innerHTML.includes("Mode Pratinjau"));
+
+// 7. v1.2.0 Per-Individual Chip/Tile/Bay/Badge Customization, Modular Chips Mode & Universal More-Info
+const v12Ed = HASelfCard.getConfigElement();
+const v12Changes = [];
+v12Ed.addEventListener("config-changed", (ev) => v12Changes.push(ev.detail.config));
+v12Ed.setConfig(stubCfg);
+v12Ed.hass = mockHass;
+
+// Stub config includes all 4 chip/tile arrays
+assert.deepEqual(stubCfg.resource_chips, ["cpu_temp", "core_memory", "db_size", "event_rate", "entities", "log_issues"]);
+assert.deepEqual(stubCfg.stat_items, ["automations", "integrations", "unavailable", "updates"]);
+assert.deepEqual(stubCfg.bay_items, ["config_storage", "recorder_db", "integrations_core", "backups_logs"]);
+assert.deepEqual(stubCfg.section_badges, ["resources_uptime", "network_meta", "bays_hint"]);
+
+// Resource chips toggle, drag-and-drop, clear & reset
+const resCpu = v12Ed.shadowRoot.getElementById("res-chip-cpu");
+const resLoad = v12Ed.shadowRoot.getElementById("res-chip-cpu_load");
+const resFree = v12Ed.shadowRoot.getElementById("res-chip-storage_free");
+resCpu.dispatchEvent({ type: "click" });
+resLoad.dispatchEvent({ type: "click" });
+resFree.dispatchEvent({ type: "click" });
+assert.ok(v12Changes.at(-1).resource_chips.includes("cpu"));
+assert.ok(v12Changes.at(-1).resource_chips.includes("cpu_load"));
+assert.ok(v12Changes.at(-1).resource_chips.includes("storage_free"));
+resFree.dispatchEvent({ type: "dragstart", dataTransfer: { setData() {} } });
+v12Ed.shadowRoot.getElementById("res-chip-cpu_temp").dispatchEvent({ type: "drop", preventDefault() {} });
+assert.equal(v12Changes.at(-1).resource_chips[0], "storage_free");
+v12Ed.shadowRoot.getElementById("res-clear").dispatchEvent({ type: "click" });
+assert.deepEqual(v12Changes.at(-1).resource_chips, []);
+v12Ed.shadowRoot.getElementById("res-reset").dispatchEvent({ type: "click" });
+assert.deepEqual(v12Changes.at(-1).resource_chips, ["cpu_temp", "core_memory", "db_size", "event_rate", "entities", "log_issues"]);
+
+// Stat tiles toggle, drag-and-drop, clear & reset
+const statBackups = v12Ed.shadowRoot.getElementById("stat-chip-backups");
+const statAddons = v12Ed.shadowRoot.getElementById("stat-chip-addons");
+statBackups.dispatchEvent({ type: "click" });
+statAddons.dispatchEvent({ type: "click" });
+assert.ok(v12Changes.at(-1).stat_items.includes("backups"));
+assert.ok(v12Changes.at(-1).stat_items.includes("addons"));
+statAddons.dispatchEvent({ type: "dragstart", dataTransfer: { setData() {} } });
+v12Ed.shadowRoot.getElementById("stat-chip-automations").dispatchEvent({ type: "drop", preventDefault() {} });
+assert.equal(v12Changes.at(-1).stat_items[0], "addons");
+v12Ed.shadowRoot.getElementById("stat-clear").dispatchEvent({ type: "click" });
+assert.deepEqual(v12Changes.at(-1).stat_items, []);
+v12Ed.shadowRoot.getElementById("stat-reset").dispatchEvent({ type: "click" });
+assert.deepEqual(v12Changes.at(-1).stat_items, ["automations", "integrations", "unavailable", "updates"]);
+
+// Bay items toggle, drag-and-drop, clear & reset
+const bayRec = v12Ed.shadowRoot.getElementById("bay-chip-recorder_db");
+const baySt = v12Ed.shadowRoot.getElementById("bay-chip-config_storage");
+bayRec.dispatchEvent({ type: "dragstart", dataTransfer: { setData() {} } });
+baySt.dispatchEvent({ type: "drop", preventDefault() {} });
+assert.deepEqual(v12Changes.at(-1).bay_items.slice(0, 2), ["recorder_db", "config_storage"]);
+v12Ed.shadowRoot.getElementById("bay-clear").dispatchEvent({ type: "click" });
+assert.deepEqual(v12Changes.at(-1).bay_items, []);
+v12Ed.shadowRoot.getElementById("bay-reset").dispatchEvent({ type: "click" });
+assert.deepEqual(v12Changes.at(-1).bay_items, ["config_storage", "recorder_db", "integrations_core", "backups_logs"]);
+
+// Section badges toggle, clear & reset + scroll preservation on res-chip click
+v12Ed.shadowRoot.getElementById("badge-chip-network_meta").dispatchEvent({ type: "click" });
+assert.equal(v12Changes.at(-1).section_badges.includes("network_meta"), false);
+v12Ed.shadowRoot.getElementById("badge-clear").dispatchEvent({ type: "click" });
+assert.deepEqual(v12Changes.at(-1).section_badges, []);
+v12Ed.shadowRoot.getElementById("badge-reset").dispatchEvent({ type: "click" });
+assert.deepEqual(v12Changes.at(-1).section_badges, ["resources_uptime", "network_meta", "bays_hint"]);
+
+const chipScrollEd = HASelfCard.getConfigElement();
+const chipScrollHost = { scrollHeight: 1900, clientHeight: 620, scrollTop: 520, parentElement: null };
+chipScrollEd.getRootNode = () => ({ host: chipScrollHost });
+chipScrollEd.setConfig({ ...stubCfg, resource_chips: ["cpu_temp"] });
+chipScrollEd.addEventListener("config-changed", () => {
+  chipScrollHost.scrollTop = 1280;
+});
+chipScrollEd.shadowRoot.getElementById("res-chip-db_size").dispatchEvent({ type: "click" });
+assert.equal(chipScrollHost.scrollTop, 520);
+
+// Rich hass state covering volumes, health_problem, logs (0 Err / 0 Warn), addons, storage_free
+const fullHass = {
+  ...mockHass,
+  entities: {
+    ...mockHass.entities,
+    "binary_sensor.ha_health": { entity_id: "binary_sensor.ha_health", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_vol_config": { entity_id: "sensor.ha_vol_config", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_free": { entity_id: "sensor.ha_free", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_backups": { entity_id: "sensor.ha_backups", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_logs": { entity_id: "sensor.ha_logs", platform: "ha_self", device_id: "dev1" },
+    "sensor.ha_addons": { entity_id: "sensor.ha_addons", platform: "ha_self", device_id: "dev1" },
+  },
+  states: {
+    ...mockHass.states,
+    "binary_sensor.ha_health": { entity_id: "binary_sensor.ha_health", state: "off", attributes: { entity_role: "health_problem", healthy: true, supported: true } },
+    "sensor.ha_vol_config": { entity_id: "sensor.ha_vol_config", state: "32.0", attributes: { entity_role: "volume_usage", volume_id: "config" } },
+    "sensor.ha_free": { entity_id: "sensor.ha_free", state: "87.0", attributes: { entity_role: "storage_free" } },
+    "sensor.ha_backups": { entity_id: "sensor.ha_backups", state: "3", attributes: { entity_role: "backups_total" } },
+    "sensor.ha_logs": { entity_id: "sensor.ha_logs", state: "0", attributes: { entity_role: "log_issues", errors: 0, warnings: 0 } },
+    "sensor.ha_addons": { entity_id: "sensor.ha_addons", state: "1", attributes: { entity_role: "addons_running", total: 2, running: 1 } },
+    "sensor.ha_storage": {
+      ...mockHass.states["sensor.ha_storage"],
+      attributes: {
+        ...mockHass.states["sensor.ha_storage"].attributes,
+        free_gb: 87.0,
+        logs: { log_size_mb: 1.2, warnings: 0, errors: 0, recent_errors: [] },
+      },
+    },
+  },
+};
+
+// Modular card_mode: "chips" + custom ordered resource_chips + log_issues at 0 Err / 0 Warn
+const chipsCard = new HASelfCard();
+const chipsMore = [];
+chipsCard.addEventListener("hass-more-info", (ev) => chipsMore.push(ev.detail.entityId));
+chipsCard.setConfig({
+  type: "custom:homeassistant-card",
+  card_mode: "chips",
+  resource_chips: ["log_issues", "cpu_load", "storage_free", "addons", "hostname"],
+});
+chipsCard.hass = fullHass;
+const chipsHtml = chipsCard.shadowRoot.getElementById("sec-chips").innerHTML;
+assert.ok(chipsHtml.includes("Log: 0 Err / 0 Warn"));
+assert.ok(chipsHtml.includes("Load: 0.45"));
+assert.ok(chipsHtml.includes("Bebas: 87.0 GB"));
+assert.ok(chipsHtml.includes("Add-on: 1/2"));
+assert.ok(chipsHtml.includes("homeassistant"));
+assert.ok(chipsHtml.indexOf("Log: 0 Err / 0 Warn") < chipsHtml.indexOf("Load: 0.45"));
+assert.equal(chipsCard.getCardSize(), 2);
+assert.deepEqual(chipsCard.getGridOptions(), { columns: 6, min_columns: 4, rows: 2, min_rows: 1 });
+chipsCard.setConfig({ type: "custom:homeassistant-card", card_mode: "chips", resource_chips: [] });
+assert.ok(chipsCard.shadowRoot.getElementById("sec-chips").innerHTML.includes("Belum ada chip sensor"));
+
+// Custom stat_items, bay_items, section_badges, and universal hass-more-info targets
+const v12Card = new HASelfCard();
+const v12More = [];
+v12Card.addEventListener("hass-more-info", (ev) => v12More.push(ev.detail.entityId));
+v12Card.setConfig({
+  type: "custom:homeassistant-card",
+  layout: "stacked",
+  header_items: ["integrations", "updates", "storage_free", "addons", "backups"],
+  stat_items: ["backups"],
+  bay_items: ["recorder_db"],
+  section_badges: [],
+});
+v12Card.hass = fullHass;
+const v12Sr = v12Card.shadowRoot;
+assert.ok(v12Sr.getElementById("sec-header").innerHTML.includes('class="ha-badge-btn clickable" data-action="more-info" data-entity="binary_sensor.ha_online"'));
+assert.ok(v12Sr.getElementById("sec-header").innerHTML.includes('data-action="more-info" data-entity="sensor.ha_ints"'));
+assert.ok(v12Sr.getElementById("sec-header").innerHTML.includes("Bebas 87.0 GB"));
+assert.ok(v12Sr.getElementById("sec-header").innerHTML.includes("1/2 Add-on"));
+assert.equal(v12Sr.getElementById("net-iface-meta").classList.contains("hidden"), true);
+assert.equal(v12Sr.getElementById("net-bridge-slot").dataset.action, "more-info");
+assert.equal(v12Sr.getElementById("net-bridge-slot").dataset.entity, "sensor.ha_down");
+
+// Check bay order/filter, single stat tile .cols-1 & stacked fallback to more-info
+const bayHtml = v12Sr.getElementById("sec-bays").innerHTML;
+assert.ok(bayHtml.includes("Recorder") && !bayHtml.includes('data-bay-id="config_storage"'));
+assert.ok(bayHtml.includes('cols-1') && bayHtml.includes('data-action="more-info" data-entity="binary_sensor.ha_health"'));
+const statHtml = v12Sr.getElementById("sec-stats").innerHTML;
+assert.ok(statHtml.includes("stat-grid cols-1") && statHtml.includes('data-action="more-info" data-entity="sensor.ha_backups"'));
+
+// Check Storage tab volumes (using volumeSensors), backups, and System tab all rows clickable
+const stHtml = v12Sr.getElementById("sec-storage").innerHTML;
+assert.ok(stHtml.includes('data-action="more-info" data-entity="sensor.ha_vol_config"'));
+assert.ok(stHtml.includes("Backup Home Assistant (3)"));
+assert.ok(stHtml.includes('data-action="more-info" data-entity="sensor.ha_backups"'));
+const sysHtml = v12Sr.getElementById("sec-system").innerHTML;
+assert.ok(sysHtml.includes('data-action="more-info" data-entity="sensor.ha_info"'));
+assert.ok(sysHtml.includes('data-action="more-info" data-entity="binary_sensor.ha_health"'));
+assert.ok(sysHtml.includes('data-action="more-info" data-entity="switch.ha_auto_heal"'));
+
+// Check Integrasi & Add-ons expanded detail buttons
+v12Card._autoFilter = "integrations";
+v12Card._expandedItemId = "e_mqtt";
+v12Card._renderAutomationsList(v12Card._discovered);
+assert.ok(v12Sr.getElementById("sec-autos").innerHTML.includes('Riwayat Integrasi'));
+v12Card._autoFilter = "addons";
+v12Card._expandedItemId = "core_mosquitto";
+v12Card._renderAutomationsList(v12Card._discovered);
+assert.ok(v12Sr.getElementById("sec-autos").innerHTML.includes('data-entity="switch.ha_addon_mqtt"'));
+
+// Check Text-node-like event target without .closest falls back to parentElement
+v12Card._handleClick({ target: { parentElement: { closest: () => ({ dataset: { action: "more-info", entity: "sensor.ha_vol_config" } }) } } });
+assert.equal(v12More.pop(), "sensor.ha_vol_config");
+
+// Check Preview -> Live _fp invalidation (no stale sensor.ha_self_* attributes left behind!)
+const transitionCard = new HASelfCard();
+transitionCard.setConfig({ type: "custom:homeassistant-card" });
+assert.equal(transitionCard._discovered._isPreview, true);
+assert.ok(transitionCard.shadowRoot.getElementById("sec-resources").innerHTML.includes("sensor.ha_self_cpu_usage"));
+// Click in preview shows helpful toast instead of silent drop
+transitionCard._handleClick({ target: { closest: () => ({ dataset: { action: "more-info", entity: "sensor.ha_self_cpu_usage" } }) } });
+assert.ok(transitionCard.shadowRoot.getElementById("sec-toast").innerHTML.includes("Mode Pratinjau"));
+// Transition to live hass wipes stale preview entity_ids from every section
+transitionCard.hass = fullHass;
+assert.equal(transitionCard._discovered._isPreview, false);
+assert.ok(!transitionCard.shadowRoot.getElementById("sec-resources").innerHTML.includes("sensor.ha_self_cpu_usage"));
+assert.ok(transitionCard.shadowRoot.getElementById("sec-resources").innerHTML.includes("sensor.ha_cpu"));
+
+// Device discovery fallback when hass.devices lacks `identifiers`
+const noIdentHass = {
+  devices: { devX: { id: "devX", name: "Rumah Tanpa Identifiers", model: "Home Assistant OS" } },
+  entities: {
+    "sensor.x_info": { entity_id: "sensor.x_info", platform: "ha_self", device_id: "devX" },
+    "sensor.x_cpu": { entity_id: "sensor.x_cpu", platform: "ha_self", device_id: "devX" },
+  },
+  states: {
+    "sensor.x_info": { entity_id: "sensor.x_info", state: "Home Assistant OS", attributes: { entity_role: "system_info", core_version: "2026.12.2", location_name: "Rumah X" } },
+    "sensor.x_cpu": { entity_id: "sensor.x_cpu", state: "15.0", attributes: { entity_role: "cpu_usage" } },
+  },
+};
+assert.equal(HASelfCard._findFirstDeviceId(noIdentHass), "devX");
+const noIdentEd = HASelfCard.getConfigElement();
+noIdentEd.setConfig(stubCfg);
+noIdentEd.hass = noIdentHass;
+assert.ok(noIdentEd.shadowRoot.getElementById("ed-dev").innerHTML.includes("Rumah Tanpa Identifiers"));
+const noIdentCard = new HASelfCard();
+noIdentCard.setConfig({ type: "custom:homeassistant-card" });
+noIdentCard.hass = noIdentHass;
+assert.equal(noIdentCard._discovered._isPreview, false);
+assert.equal(noIdentCard._discovered.cpuUsage.entity_id, "sensor.x_cpu");
+
+noIdentCard.disconnectedCallback();
+noIdentEd.disconnectedCallback();
+transitionCard.disconnectedCallback();
+v12Card.disconnectedCallback();
+chipsCard.disconnectedCallback();
+chipScrollEd.disconnectedCallback();
+v12Ed.disconnectedCallback();
 diffCard.disconnectedCallback();
 scrollEditor.disconnectedCallback();
 modEditor.disconnectedCallback();
