@@ -1,5 +1,5 @@
 /**
- * Home Assistant Command Center Card & Visual Editor (v1.2.3)
+ * Home Assistant Command Center Card & Visual Editor (v1.2.4)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ha_self";
 const CARD_TAG = "homeassistant-card";
 const EDITOR_TAG = "homeassistant-card-editor";
-const CARD_VERSION = "1.2.3";
+const CARD_VERSION = "1.2.4";
 
 const CARD_MODES = {
   full: "Lengkap (Semua Bagian)",
@@ -3042,7 +3042,7 @@ class HomeAssistantSelfCard extends HTMLElement {
         const uTxt = (upVal ?? 0).toFixed(1);
         chipTokens.push(`tr:${dTxt}/${uTxt}`);
         renderedChips.push(
-          `<span class="hdr-chip pill-shape${trafficMore ? " clickable" : ""}" ${trafficMore}>${_uiIconSvg("down")}<span>${_esc(dTxt)}</span>${_uiIconSvg("up")}<span>${_esc(uTxt)} Mbps</span></span>`
+          `<span class="hdr-chip pill-shape${trafficMore ? " clickable" : ""}" ${trafficMore}>${_uiIconSvg("down")}<span>${_esc(dTxt)}</span>${_uiIconSvg("up")}<span>${_esc(uTxt)} Mb/s</span></span>`
         );
       } else if (key === "events" && evtRate !== null) {
         const er = Math.round(evtRate);
@@ -3232,7 +3232,7 @@ class HomeAssistantSelfCard extends HTMLElement {
       } else if (key === "traffic" && (downVal !== null || upVal !== null)) {
         const dTxt = (downVal ?? 0).toFixed(1);
         const uTxt = (upVal ?? 0).toFixed(1);
-        pushPill(key, "globe", `↓${dTxt} ↑${uTxt} Mbps`, data.netDownload || data.netUpload, "Klik untuk grafik Traffic Jaringan");
+        pushPill(key, "globe", `↓${dTxt} ↑${uTxt} Mb/s`, data.netDownload || data.netUpload, "Klik untuk grafik Traffic Jaringan");
       } else if (key === "uptime" && uptimeStr) {
         pushPill(key, "clock", `Uptime: ${uptimeStr}`, data.uptime, "Klik untuk grafik Uptime Core");
       } else if (key === "host_uptime" && hostUptimeStr) {
@@ -3466,7 +3466,7 @@ class HomeAssistantSelfCard extends HTMLElement {
           ? shortIface
           : (total < 0.05
               ? `${shortIface} • Idle`
-              : `${shortIface} • ${total >= 10 ? total.toFixed(0) : total.toFixed(1)} Mbps`);
+              : `${shortIface} • ${total >= 10 ? total.toFixed(0) : total.toFixed(1)} Mb/s`);
         if (pillVal.textContent !== label) pillVal.textContent = label;
       }
     }
@@ -3548,14 +3548,14 @@ class HomeAssistantSelfCard extends HTMLElement {
     this._setSectionHtml("sec-network", "network", fp, () => `
       <div class="flow-card down${downMore ? " clickable-card" : ""}" ${downMore}>
         <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("down")} Download</span></div>
-        <div class="flow-val">${downVal !== null ? downVal.toFixed(2) : "--"}<span class="flow-unit">Mbps</span></div>
-        <div class="flow-peak">Maks ${this._peakDown.toFixed(1)} Mbps</div>
+        <div class="flow-val">${downVal !== null ? downVal.toFixed(2) : "--"}<span class="flow-unit">Mb/s</span></div>
+        <div class="flow-peak">Maks ${this._peakDown.toFixed(1)} Mb/s</div>
         ${_smoothSparkSvg(this._downHistory, "var(--md-sys-color-primary)", "haDownGrad")}
       </div>
       <div class="flow-card up${upMore ? " clickable-card" : ""}" ${upMore}>
         <div class="flow-head"><span class="flow-lbl">${_uiIconSvg("up")} Upload</span></div>
-        <div class="flow-val">${upVal !== null ? upVal.toFixed(2) : "--"}<span class="flow-unit">Mbps</span></div>
-        <div class="flow-peak">Maks ${this._peakUp.toFixed(1)} Mbps</div>
+        <div class="flow-val">${upVal !== null ? upVal.toFixed(2) : "--"}<span class="flow-unit">Mb/s</span></div>
+        <div class="flow-peak">Maks ${this._peakUp.toFixed(1)} Mb/s</div>
         ${_smoothSparkSvg(this._upHistory, "var(--md-sys-color-tertiary)", "haUpGrad")}
       </div>
     `);

@@ -51,6 +51,6 @@ views:
           - entity: sensor.home_assistant_events_bus_rate
             name: Event Bus (evt/min)
           - entity: sensor.home_assistant_network_download
-            name: Download (Mbps)
+            name: Download (Mb/s)
           - entity: sensor.home_assistant_network_upload
-            name: Upload (Mbps)
+            name: Upload (Mb/s)

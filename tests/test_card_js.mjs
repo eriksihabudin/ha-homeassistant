@@ -1002,6 +1002,23 @@ assert.deepEqual(cpuEdChanges.at(-1).cpu_items, []);
 cpuEd.shadowRoot.getElementById("cpu-reset").dispatchEvent({ type: "click" });
 assert.deepEqual(cpuEdChanges.at(-1).cpu_items, ["cores", "temp", "load"]);
 
+// 10. v1.2.4 Network speed unit displays Mb/s (no Mbps) across network cards, header chip & resource chip
+const mbpsNetHtml = cpuCard.shadowRoot.getElementById("sec-network").innerHTML;
+assert.ok(mbpsNetHtml.includes('<span class="flow-unit">Mb/s</span>'));
+assert.ok(mbpsNetHtml.includes("42.5 Mb/s"));
+assert.ok(mbpsNetHtml.includes("11.2 Mb/s"));
+assert.ok(!mbpsNetHtml.includes("Mbps"));
+
+cpuCard.setConfig({
+  type: "custom:homeassistant-card",
+  header_items: ["traffic"],
+  resource_chips: ["traffic"],
+});
+const hdrTrafficHtml = cpuCard.shadowRoot.getElementById("sec-header").innerHTML;
+const resTrafficHtml = cpuCard.shadowRoot.getElementById("sec-resources").innerHTML;
+assert.ok(hdrTrafficHtml.includes("11.2 Mb/s") && !hdrTrafficHtml.includes("Mbps"));
+assert.ok(resTrafficHtml.includes("↓42.5 ↑11.2 Mb/s") && !resTrafficHtml.includes("Mbps"));
+
 cpuEd.disconnectedCallback();
 cpuCard.disconnectedCallback();
 noSysCard.disconnectedCallback();
