@@ -660,7 +660,7 @@ v12Ed.setConfig(stubCfg);
 v12Ed.hass = mockHass;
 
 // Stub config includes all 4 chip/tile arrays
-assert.deepEqual(stubCfg.resource_chips, ["cpu_temp", "core_memory", "db_size", "event_rate", "entities", "log_issues"]);
+assert.deepEqual(stubCfg.resource_chips, ["core_memory", "db_size", "event_rate", "entities", "log_issues"]);
 assert.deepEqual(stubCfg.stat_items, ["automations", "integrations", "unavailable", "updates"]);
 assert.deepEqual(stubCfg.bay_items, ["config_storage", "recorder_db", "integrations_core", "backups_logs"]);
 assert.deepEqual(stubCfg.section_badges, ["resources_uptime", "network_meta", "bays_hint"]);
@@ -676,12 +676,12 @@ assert.ok(v12Changes.at(-1).resource_chips.includes("cpu"));
 assert.ok(v12Changes.at(-1).resource_chips.includes("cpu_load"));
 assert.ok(v12Changes.at(-1).resource_chips.includes("storage_free"));
 resFree.dispatchEvent({ type: "dragstart", dataTransfer: { setData() {} } });
-v12Ed.shadowRoot.getElementById("res-chip-cpu_temp").dispatchEvent({ type: "drop", preventDefault() {} });
+v12Ed.shadowRoot.getElementById("res-chip-core_memory").dispatchEvent({ type: "drop", preventDefault() {} });
 assert.equal(v12Changes.at(-1).resource_chips[0], "storage_free");
 v12Ed.shadowRoot.getElementById("res-clear").dispatchEvent({ type: "click" });
 assert.deepEqual(v12Changes.at(-1).resource_chips, []);
 v12Ed.shadowRoot.getElementById("res-reset").dispatchEvent({ type: "click" });
-assert.deepEqual(v12Changes.at(-1).resource_chips, ["cpu_temp", "core_memory", "db_size", "event_rate", "entities", "log_issues"]);
+assert.deepEqual(v12Changes.at(-1).resource_chips, ["core_memory", "db_size", "event_rate", "entities", "log_issues"]);
 
 // Stat tiles toggle, drag-and-drop, clear & reset
 const statBackups = v12Ed.shadowRoot.getElementById("stat-chip-backups");
@@ -908,6 +908,102 @@ assert.equal(noSysCard._discovered._isPreview, false);
 assert.equal(noSysCard._discovered.coreMemory.entity_id, "sensor.cust_core_mem");
 assert.equal(noSysCard._discovered.cpuUsage.entity_id, "sensor.cust_cpu");
 
+// 9. v1.2.2 ZimaOS-matched CPU temperature & load pills inside CPU gauge card (cpu_items)
+assert.deepEqual(stubCfg.cpu_items, ["cores", "temp", "load"]);
+assert.equal(stubCfg.resource_chips.includes("cpu_temp"), false);
+
+const previewResHtml = previewHdrCard.shadowRoot.getElementById("sec-resources").innerHTML;
+assert.ok(previewResHtml.includes('<span class="cpu-core-pill">4 Core</span>'));
+assert.ok(previewResHtml.includes('class="cpu-meta-pill clickable" data-action="more-info" data-entity="sensor.ha_self_cpu_temperature"'));
+assert.ok(previewResHtml.includes("45.2°C"));
+assert.ok(previewResHtml.includes("Load 0.48"));
+assert.ok(!previewResHtml.includes("CPU: 45.2°C"));
+
+// Live card with dedicated cpu_temperature entity, load_1m/5m/15m, warn/bad temperature thresholds & clicks
+const tempHass = {
+  ...fullHass,
+  entities: {
+    ...fullHass.entities,
+    "sensor.ha_temp": { entity_id: "sensor.ha_temp", platform: "ha_self", device_id: "dev1" },
+  },
+  states: {
+    ...fullHass.states,
+    "sensor.ha_cpu": {
+      entity_id: "sensor.ha_cpu",
+      state: "24.2",
+      attributes: { entity_role: "cpu_usage", cores: 4, load_1m: 0.45, load_5m: 0.38, load_15m: 0.31, temperature: 45.2 },
+    },
+    "sensor.ha_temp": {
+      entity_id: "sensor.ha_temp",
+      state: "46.8",
+      attributes: { entity_role: "cpu_temperature" },
+    },
+  },
+};
+
+const cpuCard = new HASelfCard();
+const cpuMore = [];
+cpuCard.addEventListener("hass-more-info", (ev) => cpuMore.push(ev.detail.entityId));
+cpuCard.setConfig({ type: "custom:homeassistant-card" });
+assert.ok(cpuCard.shadowRoot.getElementById("sec-resources").innerHTML.includes("sensor.ha_self_cpu_temperature"));
+
+cpuCard.hass = tempHass;
+let cpuResHtml = cpuCard.shadowRoot.getElementById("sec-resources").innerHTML;
+assert.ok(!cpuResHtml.includes("sensor.ha_self_cpu_temperature"));
+assert.ok(cpuResHtml.includes('data-action="more-info" data-entity="sensor.ha_temp"'));
+assert.ok(cpuResHtml.includes("46.8°C"));
+assert.ok(cpuResHtml.includes("Load 0.45"));
+assert.ok(!cpuResHtml.includes("CPU: 46.8°C"));
+assert.ok(cpuResHtml.indexOf("cpu-core-pill") < cpuResHtml.indexOf("cpu-telemetry-row"));
+
+// Clicking temp pill vs outer CPU card opens distinct entities
+cpuCard._handleClick({ target: { closest: () => ({ dataset: { action: "more-info", entity: "sensor.ha_temp" } }) } });
+assert.equal(cpuMore.pop(), "sensor.ha_temp");
+cpuCard._handleClick({ target: { closest: () => ({ dataset: { action: "more-info", entity: "sensor.ha_cpu" } }) } });
+assert.equal(cpuMore.pop(), "sensor.ha_cpu");
+
+// Temperature threshold classes (>=70 warn, >=80 bad)
+cpuCard.hass = {
+  ...tempHass,
+  states: { ...tempHass.states, "sensor.ha_temp": { entity_id: "sensor.ha_temp", state: "74.5", attributes: { entity_role: "cpu_temperature" } } },
+};
+assert.ok(cpuCard.shadowRoot.getElementById("sec-resources").innerHTML.includes('class="cpu-meta-pill warn clickable"'));
+cpuCard.hass = {
+  ...tempHass,
+  states: { ...tempHass.states, "sensor.ha_temp": { entity_id: "sensor.ha_temp", state: "82.0", attributes: { entity_role: "cpu_temperature" } } },
+};
+assert.ok(cpuCard.shadowRoot.getElementById("sec-resources").innerHTML.includes('class="cpu-meta-pill bad clickable"'));
+
+// Custom cpu_items order (telemetry before cores + load_avg) and opt-in cpu_temp in resource_chips
+cpuCard.hass = tempHass;
+cpuCard.setConfig({
+  type: "custom:homeassistant-card",
+  cpu_items: ["temp", "load_avg", "cores"],
+  resource_chips: ["cpu_temp", "core_memory"],
+});
+cpuResHtml = cpuCard.shadowRoot.getElementById("sec-resources").innerHTML;
+assert.ok(cpuResHtml.includes("0.45 / 0.38 / 0.31"));
+assert.ok(cpuResHtml.includes("CPU: 46.8°C"));
+assert.ok(cpuResHtml.indexOf("cpu-telemetry-row") < cpuResHtml.indexOf("cpu-core-pill"));
+
+// Editor #cpu-chip-* toggle, drag-and-drop reorder, clear, and reset
+const cpuEdChanges = [];
+const cpuEd = HASelfCard.getConfigElement();
+cpuEd.addEventListener("config-changed", (ev) => cpuEdChanges.push(ev.detail.config));
+cpuEd.setConfig(stubCfg);
+cpuEd.hass = tempHass;
+cpuEd.shadowRoot.getElementById("cpu-chip-load_avg").dispatchEvent({ type: "click" });
+assert.deepEqual(cpuEdChanges.at(-1).cpu_items, ["cores", "temp", "load", "load_avg"]);
+cpuEd.shadowRoot.getElementById("cpu-chip-temp").dispatchEvent({ type: "dragstart", dataTransfer: { setData() {} } });
+cpuEd.shadowRoot.getElementById("cpu-chip-cores").dispatchEvent({ type: "drop", preventDefault() {} });
+assert.equal(cpuEdChanges.at(-1).cpu_items[0], "temp");
+cpuEd.shadowRoot.getElementById("cpu-clear").dispatchEvent({ type: "click" });
+assert.deepEqual(cpuEdChanges.at(-1).cpu_items, []);
+cpuEd.shadowRoot.getElementById("cpu-reset").dispatchEvent({ type: "click" });
+assert.deepEqual(cpuEdChanges.at(-1).cpu_items, ["cores", "temp", "load"]);
+
+cpuEd.disconnectedCallback();
+cpuCard.disconnectedCallback();
 noSysCard.disconnectedCallback();
 previewHdrCard.disconnectedCallback();
 noIdentCard.disconnectedCallback();

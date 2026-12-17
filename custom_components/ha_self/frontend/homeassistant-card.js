@@ -1,5 +1,5 @@
 /**
- * Home Assistant Command Center Card & Visual Editor (v1.2.1)
+ * Home Assistant Command Center Card & Visual Editor (v1.2.2)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ha_self";
 const CARD_TAG = "homeassistant-card";
 const EDITOR_TAG = "homeassistant-card-editor";
-const CARD_VERSION = "1.2.1";
+const CARD_VERSION = "1.2.2";
 
 const CARD_MODES = {
   full: "Lengkap (Semua Bagian)",
@@ -72,7 +72,16 @@ const HEADER_CHIP_DEFS = [
 ];
 const _VALID_HEADER_ITEMS = new Set(HEADER_CHIP_DEFS.map(([k]) => k));
 
-const DEFAULT_RESOURCE_CHIPS = ["cpu_temp", "core_memory", "db_size", "event_rate", "entities", "log_issues"];
+const DEFAULT_CPU_ITEMS = ["cores", "temp", "load"];
+const CPU_CHIP_DEFS = [
+  ["cores", "Jumlah Core"],
+  ["temp", "Suhu CPU"],
+  ["load", "Load 1m"],
+  ["load_avg", "Load 1/5/15m"],
+];
+const _VALID_CPU_ITEMS = new Set(CPU_CHIP_DEFS.map(([k]) => k));
+
+const DEFAULT_RESOURCE_CHIPS = ["core_memory", "db_size", "event_rate", "entities", "log_issues"];
 const RESOURCE_CHIP_DEFS = [
   ["cpu_temp", "Suhu CPU"],
   ["core_memory", "Memori Core"],
@@ -142,6 +151,7 @@ const DEFAULT_CONFIG = {
   show_header_icon: true,
   show_header_banners: false,
   header_items: [...DEFAULT_HEADER_ITEMS],
+  cpu_items: [...DEFAULT_CPU_ITEMS],
   resource_chips: [...DEFAULT_RESOURCE_CHIPS],
   stat_items: [...DEFAULT_STAT_ITEMS],
   bay_items: [...DEFAULT_BAY_ITEMS],
@@ -181,6 +191,7 @@ function _normalizeConfig(rawCfg) {
   if (!NETWORK_SPEED_MODES[cfg.network_speed_mode]) cfg.network_speed_mode = "realtime";
 
   cfg.header_items = _normalizeChipArray(rawCfg && rawCfg.header_items, _VALID_HEADER_ITEMS, DEFAULT_HEADER_ITEMS);
+  cfg.cpu_items = _normalizeChipArray(rawCfg && rawCfg.cpu_items, _VALID_CPU_ITEMS, DEFAULT_CPU_ITEMS);
   cfg.resource_chips = _normalizeChipArray(rawCfg && rawCfg.resource_chips, _VALID_RESOURCE_CHIPS, DEFAULT_RESOURCE_CHIPS);
   cfg.stat_items = _normalizeChipArray(rawCfg && rawCfg.stat_items, _VALID_STAT_ITEMS, DEFAULT_STAT_ITEMS);
   cfg.bay_items = _normalizeChipArray(rawCfg && rawCfg.bay_items, _VALID_BAY_ITEMS, DEFAULT_BAY_ITEMS);
@@ -1493,23 +1504,57 @@ const CARD_CSS = `
   /* Asymmetric Compute Bento */
   .bento-compute { display: grid; grid-template-columns: 1.02fr 1fr; gap: 10px; }
   .bento-hero-cpu {
-    border-radius: 28px; padding: 14px;
+    border-radius: 28px; padding: 12px 10px;
     background: var(--md-sys-color-surface-container-low);
     border: 1px solid var(--md-sys-color-outline-variant);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
     position: relative; min-width: 0; overflow: hidden;
   }
-  .wavy-ring-wrap { position: relative; width: 112px; height: 112px; display: flex; align-items: center; justify-content: center; }
-  .wavy-ring-svg { width: 112px; height: 112px; display: block; }
+  .wavy-ring-wrap { position: relative; width: 104px; height: 104px; display: flex; align-items: center; justify-content: center; }
+  .wavy-ring-svg { width: 104px; height: 104px; display: block; }
   .wavy-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
-  .wavy-ring-val { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--md-sys-color-on-surface); }
-  .wavy-ring-lbl { font-size: 11.5px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-top: 3px; }
+  .wavy-ring-val { font-size: 25px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--md-sys-color-on-surface); }
+  .wavy-ring-lbl { font-size: 11px; font-weight: 700; color: var(--md-sys-color-on-surface-variant); margin-top: 3px; }
+  .cpu-meta-stack {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    max-width: 100%;
+  }
   .cpu-core-pill {
     padding: 3px 10px; border-radius: var(--md-sys-shape-corner-full);
     background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
-    font-size: 11px; font-weight: 700;
+    font-size: 11px; font-weight: 700; line-height: 1.25;
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box;
   }
+  .cpu-telemetry-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px;
+    max-width: 100%;
+  }
+  .cpu-meta-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: var(--md-sys-shape-corner-full);
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface-variant);
+    border: none; font-family: inherit;
+    font-size: 10.5px; font-weight: 700; line-height: 1.25;
+    white-space: nowrap;
+  }
+  .cpu-meta-pill .ui-ico { width: 12px; height: 12px; vertical-align: 0; color: var(--md-sys-color-primary); opacity: 0.9; }
+  .cpu-meta-pill.warn { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); }
+  .cpu-meta-pill.warn .ui-ico { color: currentColor; opacity: 1; }
+  .cpu-meta-pill.bad { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+  .cpu-meta-pill.bad .ui-ico { color: currentColor; opacity: 1; }
+  .cpu-meta-pill.clickable {
+    cursor: pointer; position: relative; overflow: hidden;
+    transition: transform 250ms var(--md-sys-motion-spring-fast-spatial), background-color 180ms ease, color 180ms ease, filter 150ms ease;
+  }
+  .cpu-meta-pill.clickable:hover { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+  .cpu-meta-pill.clickable:hover .ui-ico { color: currentColor; opacity: 1; }
+  .cpu-meta-pill.warn.clickable:hover { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); filter: brightness(1.08); }
+  .cpu-meta-pill.bad.clickable:hover { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); filter: brightness(1.08); }
+  .cpu-meta-pill.clickable:active { transform: scale(0.95); }
+  .compact .bento-hero-cpu { padding: 10px 8px; gap: 5px; }
+  .compact .wavy-ring-wrap, .compact .wavy-ring-svg { width: 96px; height: 96px; }
+  .compact .wavy-ring-val { font-size: 23px; }
 
   .bento-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .bento-metric-card {
@@ -2096,10 +2141,11 @@ const CARD_CSS = `
     .tab-btn { padding: 4px 1px; }
     .m3-nav-pill { width: 44px; height: 28px; }
     .m3-nav-lbl { font-size: 10px; letter-spacing: -0.02em; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-    .bento-hero-cpu { padding: 12px 10px; border-radius: 24px; }
+    .bento-hero-cpu { padding: 11px 9px; border-radius: 24px; gap: 6px; }
     .wavy-ring-wrap, .wavy-ring-svg { width: 98px; height: 98px; }
     .wavy-ring-val { font-size: 22px; }
     .cpu-core-pill { font-size: 10px; padding: 3px 8px; }
+    .cpu-meta-pill { font-size: 10px; padding: 3px 8px; }
     .bento-metric-card { padding: 11px 13px; border-radius: 20px; }
     .bento-metric-pct { font-size: 20px; }
     .flow-card { padding: 11px 12px; }
@@ -2122,6 +2168,8 @@ const CARD_CSS = `
   @container hacard (max-width: 340px) {
     .bento-compute { grid-template-columns: 1fr; }
     .bento-hero-cpu { flex-direction: row; justify-content: space-between; padding: 12px 14px; }
+    .cpu-meta-stack { align-items: flex-end; }
+    .cpu-telemetry-row { justify-content: flex-end; }
     .bento-stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .bento-metric-card { padding: 11px 11px; }
     .bento-metric-pct { font-size: 18.5px; }
@@ -2175,6 +2223,7 @@ class HomeAssistantSelfCard extends HTMLElement {
     return {
       ...DEFAULT_CONFIG,
       header_items: [...DEFAULT_HEADER_ITEMS],
+      cpu_items: [...DEFAULT_CPU_ITEMS],
       resource_chips: [...DEFAULT_RESOURCE_CHIPS],
       stat_items: [...DEFAULT_STAT_ITEMS],
       bay_items: [...DEFAULT_BAY_ITEMS],
@@ -3236,11 +3285,17 @@ class HomeAssistantSelfCard extends HTMLElement {
 
     const memSub = _fmtGbPair(memAttrs.used_gb, memAttrs.total_gb);
     const stSub = _fmtGbPair(stAttrs.used_gb, stAttrs.total_gb);
-    const cpuSub = cpuAttrs.cores
-      ? `${cpuAttrs.cores} Core${cpuAttrs.load_1m !== null && cpuAttrs.load_1m !== undefined ? ` • Load ${cpuAttrs.load_1m}` : ""}`
-      : "";
+    const cpuSub = cpuAttrs.cores ? `${cpuAttrs.cores} Core` : "";
+    const cpuTemp = data.cpuTemp ? _num(data.cpuTemp.state) : _num(cpuAttrs.temperature);
+    const load1m = _num(cpuAttrs.load_1m);
+    const load5m = _num(cpuAttrs.load_5m);
+    const load15m = _num(cpuAttrs.load_15m);
+    const loadAvgText = (load1m !== null && load5m !== null && load15m !== null)
+      ? `${load1m} / ${load5m} / ${load15m}`
+      : (load1m !== null ? `${load1m}` : "");
 
     const headerItems = Array.isArray(this._config.header_items) ? this._config.header_items : DEFAULT_HEADER_ITEMS;
+    const cpuItems = Array.isArray(this._config.cpu_items) ? this._config.cpu_items : DEFAULT_CPU_ITEMS;
     const resItems = Array.isArray(this._config.resource_chips) ? this._config.resource_chips : DEFAULT_RESOURCE_CHIPS;
     const badges = this._activeSectionBadges();
     const uptimeStr = data.uptime ? _fmtDuration(data.uptime.state) : null;
@@ -3251,18 +3306,63 @@ class HomeAssistantSelfCard extends HTMLElement {
     const upMore = _moreInfoAttrs(data.uptime, "Klik untuk grafik Uptime Core");
 
     const cpuMore = _moreInfoAttrs(data.cpuUsage, "Klik untuk grafik riwayat CPU");
+    const cpuTempMore = _moreInfoAttrs(data.cpuTemp || data.cpuUsage, "Klik untuk grafik Suhu CPU");
+    const cpuLoadMore = _moreInfoAttrs(data.cpuUsage, "Klik untuk grafik Beban CPU");
     const memMore = _moreInfoAttrs(data.memoryUsage, "Klik untuk grafik riwayat Memori");
     const stMore = _moreInfoAttrs(data.storageUsage, "Klik untuk grafik riwayat Storage");
+
+    const cpuMetaTokens = [];
+    let corePillHtml = "";
+    const telemetryParts = [];
+    let coresIdx = -1;
+    let firstTelemetryIdx = -1;
+
+    cpuItems.forEach((key, idx) => {
+      if (key === "cores" && cpuSub) {
+        coresIdx = idx;
+        cpuMetaTokens.push(`cores:${cpuSub}`);
+        corePillHtml = `<span class="cpu-core-pill">${_esc(cpuSub)}</span>`;
+      } else if (key === "temp" && cpuTemp !== null) {
+        if (firstTelemetryIdx === -1) firstTelemetryIdx = idx;
+        const tempTone = cpuTemp >= 80 ? "bad" : (cpuTemp >= 70 ? "warn" : "");
+        cpuMetaTokens.push(`temp:${cpuTemp}:${tempTone}`);
+        telemetryParts.push(
+          `<button type="button" class="cpu-meta-pill${tempTone ? ` ${tempTone}` : ""}${cpuTempMore ? " clickable" : ""}" ${cpuTempMore}>${_uiIconSvg("temp")}<span>${_esc(cpuTemp)}°C</span></button>`
+        );
+      } else if (key === "load" && load1m !== null) {
+        if (firstTelemetryIdx === -1) firstTelemetryIdx = idx;
+        cpuMetaTokens.push(`load:${load1m}`);
+        telemetryParts.push(
+          `<button type="button" class="cpu-meta-pill${cpuLoadMore ? " clickable" : ""}" ${cpuLoadMore}>${_uiIconSvg("cpu")}<span>Load ${_esc(load1m)}</span></button>`
+        );
+      } else if (key === "load_avg" && loadAvgText) {
+        if (firstTelemetryIdx === -1) firstTelemetryIdx = idx;
+        cpuMetaTokens.push(`load_avg:${loadAvgText}`);
+        telemetryParts.push(
+          `<button type="button" class="cpu-meta-pill${cpuLoadMore ? " clickable" : ""}" ${cpuLoadMore}>${_uiIconSvg("pulse")}<span>${_esc(loadAvgText)}</span></button>`
+        );
+      }
+    });
+
+    const telemetryRowHtml = telemetryParts.length
+      ? `<div class="cpu-telemetry-row">${telemetryParts.join("")}</div>`
+      : "";
+    const cpuInnerMeta = (corePillHtml && telemetryRowHtml)
+      ? (coresIdx <= firstTelemetryIdx ? `${corePillHtml}${telemetryRowHtml}` : `${telemetryRowHtml}${corePillHtml}`)
+      : `${corePillHtml}${telemetryRowHtml}`;
+    const cpuMetaHtml = cpuInnerMeta ? `<div class="cpu-meta-stack">${cpuInnerMeta}</div>` : "";
+
     const chipRes = this._buildResourceChips(data);
     const entityFp = [
       (data.cpuUsage && data.cpuUsage.entity_id) || "",
+      (data.cpuTemp && data.cpuTemp.entity_id) || "",
       (data.memoryUsage && data.memoryUsage.entity_id) || "",
       (data.storageUsage && data.storageUsage.entity_id) || "",
       (data.uptime && data.uptime.entity_id) || "",
       Boolean(data._isPreview),
     ].join(",");
 
-    const fp = `${cpuPct}|${memPct}|${stPct}|${memSub}|${stSub}|${cpuSub}|${showUptimeMeta ? uptimeStr : ""}|${entityFp}|${chipRes.tokens.join(",")}`;
+    const fp = `${cpuPct}|${memPct}|${stPct}|${memSub}|${stSub}|${cpuSub}|${cpuMetaTokens.join(",")}|${showUptimeMeta ? uptimeStr : ""}|${entityFp}|${chipRes.tokens.join(",")}`;
     this._setSectionHtml("sec-resources", "resources", fp, () => {
       const cpuTone = cpuPct !== null && cpuPct > 85 ? "bad" : (cpuPct !== null && cpuPct > 70 ? "warn" : "primary");
       const memTone = memPct !== null && memPct > 85 ? "bad" : (memPct !== null && memPct > 75 ? "warn" : "primary");
@@ -3277,7 +3377,7 @@ class HomeAssistantSelfCard extends HTMLElement {
         <div class="bento-compute">
           <div class="bento-hero-cpu${cpuMore ? " clickable-card" : ""}" ${cpuMore}>
             ${_wavyCircularGaugeSvg(cpuPct, "CPU", cpuSub, cpuTone)}
-            ${cpuSub ? `<span class="cpu-core-pill">${_esc(cpuSub)}</span>` : ""}
+            ${cpuMetaHtml}
           </div>
           <div class="bento-stack">
             <div class="bento-metric-card ${memCardCls}${memMore ? " clickable-card" : ""}" ${memMore}>
@@ -4857,6 +4957,14 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
         draggable: true,
       },
       {
+        prefix: "cpu",
+        gridId: "ed-cpu-chips",
+        title: "Chip Gauge CPU",
+        sub: "Pilih & seret (drag & drop) info yang menyatu di dalam kotak Gauge CPU",
+        defs: CPU_CHIP_DEFS,
+        draggable: true,
+      },
+      {
         prefix: "res",
         gridId: "ed-resource-chips",
         title: "Chip Sensor & Sumber Daya",
@@ -5271,6 +5379,7 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
     });
 
     this._bindChipGroup(HEADER_CHIP_DEFS, "hdr", "header_items", DEFAULT_HEADER_ITEMS, true);
+    this._bindChipGroup(CPU_CHIP_DEFS, "cpu", "cpu_items", DEFAULT_CPU_ITEMS, true);
     this._bindChipGroup(RESOURCE_CHIP_DEFS, "res", "resource_chips", DEFAULT_RESOURCE_CHIPS, true);
     this._bindChipGroup(STAT_ITEM_DEFS, "stat", "stat_items", DEFAULT_STAT_ITEMS, true);
     this._bindChipGroup(BAY_ITEM_DEFS, "bay", "bay_items", DEFAULT_BAY_ITEMS, true);
@@ -5397,11 +5506,13 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
 
     const checkSvg = '<svg width="12" height="12" viewBox="0 0 24 24"><path d="M9.55 17.65 4.9 13l1.4-1.4 3.25 3.25 7.45-7.45 1.4 1.4-8.85 8.85Z" fill="currentColor"/></svg>';
     const hdrList = Array.isArray(c.header_items) ? c.header_items : DEFAULT_HEADER_ITEMS;
+    const cpuList = Array.isArray(c.cpu_items) ? c.cpu_items : DEFAULT_CPU_ITEMS;
     const resList = Array.isArray(c.resource_chips) ? c.resource_chips : DEFAULT_RESOURCE_CHIPS;
     const statList = Array.isArray(c.stat_items) ? c.stat_items : DEFAULT_STAT_ITEMS;
     const bayList = Array.isArray(c.bay_items) ? c.bay_items : DEFAULT_BAY_ITEMS;
     const badgeList = Array.isArray(c.section_badges) ? c.section_badges : DEFAULT_SECTION_BADGES;
     this._syncChipGroup(HEADER_CHIP_DEFS, "hdr", hdrList, checkSvg, true);
+    this._syncChipGroup(CPU_CHIP_DEFS, "cpu", cpuList, checkSvg, true);
     this._syncChipGroup(RESOURCE_CHIP_DEFS, "res", resList, checkSvg, true);
     this._syncChipGroup(STAT_ITEM_DEFS, "stat", statList, checkSvg, true);
     this._syncChipGroup(BAY_ITEM_DEFS, "bay", bayList, checkSvg, true);

@@ -5,7 +5,7 @@
 # Home Assistant Self — Integrasi & Command Center Card
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-1.2.1-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-homeassistant)
+[![Version](https://img.shields.io/badge/Version-1.2.2-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-homeassistant)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*zero external dependencies*) untuk memantau dan mengelola **Home Assistant itu sendiri langsung dari dalam Home Assistant** — mendukung mode **Local Self-Monitor (1-klik tanpa password/token)** pada instance yang sedang berjalan maupun mode **Remote REST API** untuk memantau server Home Assistant lain di jaringan Anda.
@@ -39,7 +39,7 @@ Integrasi **100% lokal** (*zero external dependencies*) untuk memantau dan menge
 
 ---
 
-## 🧩 Struktur & Kategori Entitas Home Assistant (`v1.2.1`)
+## 🧩 Struktur & Kategori Entitas Home Assistant (`v1.2.2`)
 
 Domain integrasi menggunakan **`ha_self`** (tidak menimpa domain bawaan `homeassistant`). Entitas opsional (seperti `CPU: Temperature` dan `Add-ons: Running` / kontrol Add-on) hanya dibuat otomatis apabila tersedia di host agar dashboard bersih tanpa entitas `Unknown`.
 
@@ -85,12 +85,13 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install/update dan restart Home Assistant, lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Home Assistant Command Center Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ha_self/homeassistant-card.js?v=1.2.1` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ha_self/homeassistant-card.js?v=1.2.2` dengan tipe `module`.
 
-### Fitur Utama Card (`v1.2.1` — Modular, Kustomisasi Penuh & Header Kompak Sejajar Ruijie EG105G-V3)
+### Fitur Utama Card (`v1.2.2` — Modular, Kustomisasi Penuh, Header Kompak & Chip Gauge CPU)
 - **Kustomisasi Penuh Per-Individu (Klik & Drag-and-Drop):** Atur tampil/sembunyi dan urutan per item untuk seluruh kelompok chip & tile langsung dari Visual Editor (lengkap dengan tombol cepat **Default** & **Kosongkan**):
   - **21 Chip Info Header (`header_items`):** tipe instalasi, versi Core, uptime Core/Host, HAOS, Python, Hostname (klik salin), CPU %, suhu, RAM %, storage %, ruang bebas, DB, traffic, event, entitas, integrasi, update, add-on, backup, dan log.
-  - **19 Chip Sensor & Sumber Daya (`resource_chips`):** kontrol penuh baris chip di bawah gauge CPU/RAM/Storage maupun mode mini-card terpisah (`card_mode: chips`).
+  - **Chip Gauge CPU (`cpu_items`):** menyatukan pill **Jumlah Core**, **Suhu CPU (`°C`, warna otomatis saat ≥70°C / ≥80°C)**, **Load 1m**, dan **Load 1/5/15m** tepat di dalam kotak Gauge CPU — masing-masing chip dapat diklik untuk membuka grafik detailnya (`hass-more-info`).
+  - **19 Chip Sensor & Sumber Daya (`resource_chips`):** kontrol penuh baris chip di bawah gauge CPU/RAM/Storage (`core_memory`, `db_size`, `event_rate`, `entities`, `log_issues` secara default, dan opsional `cpu_temp`) maupun mode mini-card terpisah (`card_mode: chips`).
   - **7 Tile Ringkasan Cepat (`stat_items`) & 4 Modul Slot Sistem HA (`bay_items`):** pilih tile statistik & modul subsistem yang ingin ditampilkan dan seret urutannya.
   - **Badge Judul Bagian (`section_badges`):** pilih tampil/sembunyi badge kanan (`Uptime`, `Interface & Event`, `Hint Klik Modul`).
 - **Card Modular per Bagian (`card_mode`) & Susunan Bagian (`section_order`):** Selain mode **Lengkap**, setiap bagian dapat dipasang sebagai mini-card bebas drag-and-drop di Dashboard (`header`, `resources`, `chips`, `network`, `bays`, `stats`, `automations`, `storage`, `system`), atau diurutkan ulang lewat `section_order` (`↑`/`↓` dan drag-and-drop).
@@ -116,8 +117,11 @@ show_header_banners: false
 header_items:
   - install_type
   - core_version
+cpu_items:
+  - cores
+  - temp
+  - load
 resource_chips:
-  - cpu_temp
   - core_memory
   - db_size
   - event_rate
@@ -170,7 +174,8 @@ max_items: 12
 | `show_header_icon` | `true` | Tampilkan emblem animasi ikon Home Assistant. |
 | `show_header_banners` | `false` | Tampilkan banner alert Update / Integrasi Bermasalah di header (opsional). |
 | `header_items` | `[install_type, core_version]` | Daftar & urutan chip info header (21 metrik tersedia, bisa diklik & *drag-and-drop*). |
-| `resource_chips` | `[cpu_temp, core_memory, db_size, event_rate, entities, log_issues]` | Daftar & urutan chip sensor/runtime di bawah Sumber Daya maupun di `card_mode: chips` (19 opsi). |
+| `cpu_items` | `[cores, temp, load]` | Daftar & urutan pill telemetri di dalam kotak Gauge CPU (`cores`, `temp`, `load`, `load_avg`; bisa diklik untuk `hass-more-info` & *drag-and-drop*). |
+| `resource_chips` | `[core_memory, db_size, event_rate, entities, log_issues]` | Daftar & urutan chip sensor/runtime di bawah Sumber Daya maupun di `card_mode: chips` (19 opsi termasuk opsional `cpu_temp`). |
 | `stat_items` | `[automations, integrations, unavailable, updates]` | Daftar & urutan tile pada Ringkasan Stat (`automations`, `integrations`, `unavailable`, `updates`, `backups`, `addons`, `logs`). |
 | `bay_items` | `[config_storage, recorder_db, integrations_core, backups_logs]` | Daftar & urutan modul pada **Slot Sistem HA** (`config_storage`, `recorder_db`, `integrations_core`, `backups_logs`). |
 | `section_badges` | `[resources_uptime, network_meta, bays_hint]` | Pill/badge info kanan pada judul Sumber Daya, Traffic Jaringan, dan Slot Sistem HA. |
