@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -10,6 +11,22 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .api import is_corrupted_title
 from .const import CONF_HOST, CONF_MODE, CONF_NAME, DEFAULT_MODEL, DOMAIN, MANUFACTURER, MODE_REMOTE
 from .coordinator import HASelfCoordinator
+
+
+def _valid_configuration_url(raw_url: Any) -> str | None:
+    """Return a valid http/https/homeassistant URL accepted by HA's device registry."""
+    if not isinstance(raw_url, str):
+        return None
+    candidate = raw_url.strip()
+    if not candidate:
+        return None
+    try:
+        parsed = urlsplit(candidate)
+    except ValueError:
+        return None
+    if parsed.scheme.lower() in ("http", "https", "homeassistant") and parsed.hostname:
+        return candidate
+    return None
 
 
 def build_ha_self_device_info(coordinator: HASelfCoordinator, entry: ConfigEntry) -> DeviceInfo:
@@ -30,14 +47,18 @@ def build_ha_self_device_info(coordinator: HASelfCoordinator, entry: ConfigEntry
     else:
         dev_name = raw_title
 
+    config_url = _valid_configuration_url(sys_info.get("base_url"))
+    if config_url is None and mode != MODE_REMOTE:
+        config_url = "homeassistant://config/dashboard"
+
     kwargs: dict[str, object] = {
         "identifiers": {(DOMAIN, entry.entry_id)},
         "manufacturer": MANUFACTURER,
         "name": dev_name,
-        "model": model,
-        "sw_version": core_ver if core_ver and core_ver != "Unknown" else None,
-        "hw_version": arch,
-        "configuration_url": sys_info.get("base_url") or "/config/dashboard",
+        "model": str(model) if model else DEFAULT_MODEL,
+        "sw_version": str(core_ver) if core_ver and core_ver != "Unknown" else None,
+        "hw_version": str(arch) if arch else None,
+        "configuration_url": config_url,
     }
     return DeviceInfo(**kwargs)
 

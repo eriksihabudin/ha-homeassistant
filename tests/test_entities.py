@@ -35,6 +35,7 @@ from custom_components.ha_self.const import (  # noqa: E402
     SERVICE_TOGGLE_AUTOMATION,
 )
 from custom_components.ha_self.diagnostics import async_get_config_entry_diagnostics  # noqa: E402
+from custom_components.ha_self.entity import build_ha_self_device_info  # noqa: E402
 from custom_components.ha_self.sensor import async_setup_entry as async_setup_sensors  # noqa: E402
 from custom_components.ha_self.switch import async_setup_entry as async_setup_switches  # noqa: E402
 
@@ -257,6 +258,48 @@ class TestEntitiesConfigFlowAndDiagnostics(unittest.IsolatedAsyncioTestCase):
         unloaded = await async_unload_entry(hass, entry)
         self.assertTrue(unloaded)
         self.assertFalse(hass.services.has_service(DOMAIN, SERVICE_DEEP_PROBE))
+
+    def test_device_info_configuration_url_validation(self) -> None:
+        local_entry = ConfigEntry(entry_id="e_local", title="", data={CONF_MODE: MODE_LOCAL, CONF_NAME: "Rumah Pintar"})
+
+        # Local mode with None base_url must yield valid homeassistant:// scheme (never "/config/dashboard")
+        data_none = _sample_data()
+        data_none["system"]["base_url"] = None  # type: ignore[index]
+        info_none = build_ha_self_device_info(_FakeCoordinator(data_none), local_entry)  # type: ignore[arg-type]
+        self.assertEqual(info_none["configuration_url"], "homeassistant://config/dashboard")
+
+        # Relative, unsupported, or malformed base_url falls back to homeassistant://config/dashboard in local mode
+        for bad_url in ("/config/dashboard", "http:///bad", "ftp://example.com", "", "   "):
+            data_bad = _sample_data()
+            data_bad["system"]["base_url"] = bad_url  # type: ignore[index]
+            info_bad = build_ha_self_device_info(_FakeCoordinator(data_bad), local_entry)  # type: ignore[arg-type]
+            self.assertEqual(info_bad["configuration_url"], "homeassistant://config/dashboard", msg=bad_url)
+
+        # Valid http/https URL is preserved in local mode
+        for good_url in ("http://192.168.1.50:8123", "https://ha.example.local"):
+            data_good = _sample_data()
+            data_good["system"]["base_url"] = good_url  # type: ignore[index]
+            info_good = build_ha_self_device_info(_FakeCoordinator(data_good), local_entry)  # type: ignore[arg-type]
+            self.assertEqual(info_good["configuration_url"], good_url)
+
+        # Remote mode with None base_url produces None, while valid URL is preserved
+        remote_entry = ConfigEntry(
+            entry_id="e_remote",
+            title="",
+            data={CONF_MODE: MODE_REMOTE, CONF_HOST: "192.168.1.50"},
+        )
+        remote_none = _FakeCoordinator(data_none)
+        remote_none.mode = MODE_REMOTE
+        self.assertIsNone(build_ha_self_device_info(remote_none, remote_entry)["configuration_url"])  # type: ignore[arg-type]
+
+        data_remote_ok = _sample_data()
+        data_remote_ok["system"]["base_url"] = "https://remote.local:8123"  # type: ignore[index]
+        remote_ok = _FakeCoordinator(data_remote_ok)
+        remote_ok.mode = MODE_REMOTE
+        self.assertEqual(
+            build_ha_self_device_info(remote_ok, remote_entry)["configuration_url"],  # type: ignore[arg-type]
+            "https://remote.local:8123",
+        )
 
 
 if __name__ == "__main__":
