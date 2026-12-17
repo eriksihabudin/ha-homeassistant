@@ -5,7 +5,7 @@
 # Home Assistant Self — Integrasi & Command Center Card
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-1.2.0-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-homeassistant)
+[![Version](https://img.shields.io/badge/Version-1.2.1-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-homeassistant)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*zero external dependencies*) untuk memantau dan mengelola **Home Assistant itu sendiri langsung dari dalam Home Assistant** — mendukung mode **Local Self-Monitor (1-klik tanpa password/token)** pada instance yang sedang berjalan maupun mode **Remote REST API** untuk memantau server Home Assistant lain di jaringan Anda.
@@ -39,7 +39,7 @@ Integrasi **100% lokal** (*zero external dependencies*) untuk memantau dan menge
 
 ---
 
-## 🧩 Struktur & Kategori Entitas Home Assistant (`v1.2.0`)
+## 🧩 Struktur & Kategori Entitas Home Assistant (`v1.2.1`)
 
 Domain integrasi menggunakan **`ha_self`** (tidak menimpa domain bawaan `homeassistant`). Entitas opsional (seperti `CPU: Temperature` dan `Add-ons: Running` / kontrol Add-on) hanya dibuat otomatis apabila tersedia di host agar dashboard bersih tanpa entitas `Unknown`.
 
@@ -85,9 +85,9 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install/update dan restart Home Assistant, lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Home Assistant Command Center Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ha_self/homeassistant-card.js?v=1.2.0` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ha_self/homeassistant-card.js?v=1.2.1` dengan tipe `module`.
 
-### Fitur Utama Card (`v1.2.0` — Modular & Kustomisasi Penuh Per-Chip + Universal Detail Popup)
+### Fitur Utama Card (`v1.2.1` — Modular, Kustomisasi Penuh & Header Kompak Sejajar Ruijie EG105G-V3)
 - **Kustomisasi Penuh Per-Individu (Klik & Drag-and-Drop):** Atur tampil/sembunyi dan urutan per item untuk seluruh kelompok chip & tile langsung dari Visual Editor (lengkap dengan tombol cepat **Default** & **Kosongkan**):
   - **21 Chip Info Header (`header_items`):** tipe instalasi, versi Core, uptime Core/Host, HAOS, Python, Hostname (klik salin), CPU %, suhu, RAM %, storage %, ruang bebas, DB, traffic, event, entitas, integrasi, update, add-on, backup, dan log.
   - **19 Chip Sensor & Sumber Daya (`resource_chips`):** kontrol penuh baris chip di bawah gauge CPU/RAM/Storage maupun mode mini-card terpisah (`card_mode: chips`).
@@ -112,11 +112,10 @@ animations: true
 show_header: true
 show_header_status: true
 show_header_icon: true
-show_header_banners: true
+show_header_banners: false
 header_items:
   - install_type
   - core_version
-  - uptime
 resource_chips:
   - cpu_temp
   - core_memory
@@ -169,8 +168,8 @@ max_items: 12
 | `show_header` | `true` | Tampilkan atau sembunyikan banner hero header HA. |
 | `show_header_status` | `true` | Tampilkan pill status `Running` / `Safe Mode` / `Offline`. |
 | `show_header_icon` | `true` | Tampilkan emblem animasi ikon Home Assistant. |
-| `show_header_banners` | `true` | Tampilkan banner alert Update / Integrasi Bermasalah di header. |
-| `header_items` | `[install_type, core_version, uptime]` | Daftar & urutan chip info header (21 metrik tersedia, bisa diklik & *drag-and-drop*). |
+| `show_header_banners` | `false` | Tampilkan banner alert Update / Integrasi Bermasalah di header (opsional). |
+| `header_items` | `[install_type, core_version]` | Daftar & urutan chip info header (21 metrik tersedia, bisa diklik & *drag-and-drop*). |
 | `resource_chips` | `[cpu_temp, core_memory, db_size, event_rate, entities, log_issues]` | Daftar & urutan chip sensor/runtime di bawah Sumber Daya maupun di `card_mode: chips` (19 opsi). |
 | `stat_items` | `[automations, integrations, unavailable, updates]` | Daftar & urutan tile pada Ringkasan Stat (`automations`, `integrations`, `unavailable`, `updates`, `backups`, `addons`, `logs`). |
 | `bay_items` | `[config_storage, recorder_db, integrations_core, backups_logs]` | Daftar & urutan modul pada **Slot Sistem HA** (`config_storage`, `recorder_db`, `integrations_core`, `backups_logs`). |

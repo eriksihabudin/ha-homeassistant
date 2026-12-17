@@ -870,6 +870,46 @@ noIdentCard.hass = noIdentHass;
 assert.equal(noIdentCard._discovered._isPreview, false);
 assert.equal(noIdentCard._discovered.cpuUsage.entity_id, "sensor.x_cpu");
 
+// 8. v1.2.1 Ruijie-matched compact header, clean eyebrow, default banners=false & exclusive-role fallback
+assert.deepEqual(stubCfg.header_items, ["install_type", "core_version"]);
+assert.equal(stubCfg.show_header_banners, false);
+
+const previewHdrCard = new HASelfCard();
+previewHdrCard.setConfig({ type: "custom:homeassistant-card" });
+const previewHdrHtml = previewHdrCard.shadowRoot.getElementById("sec-header").innerHTML;
+assert.ok(!previewHdrHtml.includes("Mode Pratinjau"));
+assert.ok(!previewHdrHtml.includes("hero-banners"));
+assert.ok(previewHdrCard.shadowRoot.getElementById("sec-resources").innerHTML.includes("Uptime 5h 13j 40m"));
+
+// Enabling show_header_banners shows .hero-banners and syncs #chk-inp-show_header_banners accurately
+previewHdrCard.setConfig({ type: "custom:homeassistant-card", show_header_banners: true });
+assert.ok(previewHdrCard.shadowRoot.getElementById("sec-header").innerHTML.includes("hero-banners"));
+assert.equal(v12Ed.shadowRoot.getElementById("chk-inp-show_header_banners").checked, false);
+v12Ed.setConfig({ ...stubCfg, show_header_banners: true });
+assert.equal(v12Ed.shadowRoot.getElementById("chk-inp-show_header_banners").checked, true);
+
+// Exclusive HA Self role fallback when system_info sensor is omitted and entities/devices empty
+const noSysInfoHass = {
+  devices: {},
+  entities: {
+    "sensor.cust_core_mem": { entity_id: "sensor.cust_core_mem", device_id: "dev_only_res" },
+    "sensor.cust_cpu": { entity_id: "sensor.cust_cpu", device_id: "dev_only_res" },
+  },
+  states: {
+    "sensor.cust_core_mem": { entity_id: "sensor.cust_core_mem", state: "512", attributes: { entity_role: "core_memory" } },
+    "sensor.cust_cpu": { entity_id: "sensor.cust_cpu", state: "19.5", attributes: { entity_role: "cpu_usage", cores: 4 } },
+    "sensor.unrelated_zima_cpu": { entity_id: "sensor.unrelated_zima_cpu", state: "99.0", attributes: { entity_role: "cpu_usage" } },
+  },
+};
+const noSysCard = new HASelfCard();
+noSysCard.setConfig({ type: "custom:homeassistant-card" });
+noSysCard.hass = noSysInfoHass;
+assert.equal(noSysCard._discovered._isPreview, false);
+assert.equal(noSysCard._discovered.coreMemory.entity_id, "sensor.cust_core_mem");
+assert.equal(noSysCard._discovered.cpuUsage.entity_id, "sensor.cust_cpu");
+
+noSysCard.disconnectedCallback();
+previewHdrCard.disconnectedCallback();
 noIdentCard.disconnectedCallback();
 noIdentEd.disconnectedCallback();
 transitionCard.disconnectedCallback();

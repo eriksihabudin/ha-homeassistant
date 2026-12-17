@@ -1,5 +1,5 @@
 /**
- * Home Assistant Command Center Card & Visual Editor (v1.2.0)
+ * Home Assistant Command Center Card & Visual Editor (v1.2.1)
  * Complete Material Design 3 Expressive (m3.material.io) &
  * Material Web (material-components/material-web) architecture:
  * - Authentic M3 Neutral Surface Container hierarchy & Expressive color roles
@@ -16,7 +16,7 @@
 const DOMAIN = "ha_self";
 const CARD_TAG = "homeassistant-card";
 const EDITOR_TAG = "homeassistant-card-editor";
-const CARD_VERSION = "1.2.0";
+const CARD_VERSION = "1.2.1";
 
 const CARD_MODES = {
   full: "Lengkap (Semua Bagian)",
@@ -46,7 +46,7 @@ const _SECTION_DOM_IDS = {
   stats: "sec-stats",
 };
 
-const DEFAULT_HEADER_ITEMS = ["install_type", "core_version", "uptime"];
+const DEFAULT_HEADER_ITEMS = ["install_type", "core_version"];
 const HEADER_CHIP_DEFS = [
   ["install_type", "Tipe Instalasi"],
   ["core_version", "Versi Core"],
@@ -140,7 +140,7 @@ const DEFAULT_CONFIG = {
   show_header: true,
   show_header_status: true,
   show_header_icon: true,
-  show_header_banners: true,
+  show_header_banners: false,
   header_items: [...DEFAULT_HEADER_ITEMS],
   resource_chips: [...DEFAULT_RESOURCE_CHIPS],
   stat_items: [...DEFAULT_STAT_ITEMS],
@@ -206,7 +206,7 @@ function _normalizeConfig(rawCfg) {
   cfg.show_header = rawCfg && rawCfg.show_header !== undefined ? Boolean(rawCfg.show_header) : true;
   cfg.show_header_status = rawCfg && rawCfg.show_header_status !== undefined ? Boolean(rawCfg.show_header_status) : true;
   cfg.show_header_icon = rawCfg && rawCfg.show_header_icon !== undefined ? Boolean(rawCfg.show_header_icon) : true;
-  cfg.show_header_banners = rawCfg && rawCfg.show_header_banners !== undefined ? Boolean(rawCfg.show_header_banners) : true;
+  cfg.show_header_banners = rawCfg && rawCfg.show_header_banners !== undefined ? Boolean(rawCfg.show_header_banners) : false;
   cfg.show_resources = rawCfg && rawCfg.show_resources !== undefined ? Boolean(rawCfg.show_resources) : true;
   cfg.show_network = rawCfg && rawCfg.show_network !== undefined ? Boolean(rawCfg.show_network) : true;
   cfg.show_storage = rawCfg && rawCfg.show_storage !== undefined ? Boolean(rawCfg.show_storage) : true;
@@ -229,6 +229,11 @@ const KNOWN_HA_SELF_ROLES = new Set([
   "core_update", "auto_heal", "addon_switch", "automation_switch",
   "refresh", "deep_probe", "reload_automations", "reload_failed",
   "create_backup", "purge_recorder", "clear_log", "restart_core", "reboot_host",
+]);
+const _EXCLUSIVE_HA_SELF_ROLES = new Set([
+  "core_memory", "db_size", "event_rate", "entities_total", "entities_unavailable",
+  "automations_active", "integrations_loaded", "updates_pending", "backups_total",
+  "log_issues", "addons_running", "auto_heal", "integrations_problem", "safe_mode",
 ]);
 
 const COLOR_THEMES = {
@@ -1272,14 +1277,14 @@ const CARD_CSS = `
     background: var(--md-sys-color-surface);
     color: var(--md-sys-color-on-surface);
     border-radius: var(--ha-card-border-radius, var(--md-sys-shape-corner-extra-large));
-    padding: 18px;
+    padding: 15px;
     border: 1px solid var(--md-sys-color-outline-variant);
     box-shadow: 0 2px 12px -4px color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
     box-sizing: border-box;
     font-variant-numeric: tabular-nums;
     font-family: "Roboto Flex", "Google Sans Flex", "Google Sans", var(--paper-font-body1_-_font-family, Roboto, "Segoe UI", "Liberation Sans", Arial, system-ui, sans-serif);
   }
-  .compact { padding: 14px; }
+  .compact { padding: 12px; }
   .hidden { display: none !important; }
   #tab-overview { display: flex; flex-direction: column; overflow-anchor: none; }
   .section { margin-top: 16px; position: relative; }
@@ -1365,8 +1370,8 @@ const CARD_CSS = `
   /* Editorial M3 Expressive Hero Surface */
   .hero-card {
     position: relative;
-    border-radius: 28px;
-    padding: 18px 20px;
+    border-radius: 24px;
+    padding: 15px 16px;
     background: linear-gradient(
       135deg,
       color-mix(in srgb, var(--md-sys-color-primary) 15%, var(--md-sys-color-surface-container-low)) 0%,
@@ -1381,9 +1386,9 @@ const CARD_CSS = `
     border-color: color-mix(in srgb, var(--md-sys-color-error) 35%, transparent);
     color: var(--md-sys-color-on-error-container);
   }
-  .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .hero-meta { flex: 1; min-width: 0; }
-  .hero-eyebrow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .hero-eyebrow { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
   .pill {
     display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px;
     border-radius: var(--md-sys-shape-corner-full); font-size: 11px; font-weight: 800;
@@ -1401,14 +1406,14 @@ const CARD_CSS = `
   .pill.clickable:active { transform: scale(0.95); }
 
   .hdr-title {
-    font-size: 22px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15;
+    font-size: 20px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15;
     color: var(--md-sys-color-on-surface);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .hdr-sub { margin-top: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .hdr-sub { margin-top: 6px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .hdr-chip {
     display: inline-flex; align-items: center; gap: 4px; border: none; font-family: inherit;
-    padding: 4px 10px; border-radius: var(--md-sys-shape-corner-small); font-size: 11px; font-weight: 700;
+    padding: 3px 9px; border-radius: var(--md-sys-shape-corner-small); font-size: 10.5px; font-weight: 700;
     background: var(--md-sys-color-surface-container-lowest);
     color: var(--md-sys-color-on-surface-variant);
     white-space: nowrap;
@@ -1418,12 +1423,8 @@ const CARD_CSS = `
   .hdr-chip.clickable { cursor: pointer; position: relative; overflow: hidden; transition: transform 250ms var(--md-sys-motion-spring-fast-spatial), background-color 180ms ease, color 180ms ease; }
   .hdr-chip.clickable:hover { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
   .hdr-chip.clickable:active { transform: scale(0.95); }
-  .hdr-chip.preview {
-    background: var(--md-sys-color-tertiary-container);
-    color: var(--md-sys-color-on-tertiary-container);
-  }
 
-  .ha-badge { width: 62px; height: 62px; flex-shrink: 0; overflow: visible; display: block; }
+  .ha-badge { width: 54px; height: 54px; flex-shrink: 0; overflow: visible; display: block; }
   .ha-badge-btn {
     border: none; background: transparent; padding: 0; margin: 0; flex-shrink: 0;
     border-radius: 50%; cursor: pointer; position: relative; overflow: visible;
@@ -1437,8 +1438,8 @@ const CARD_CSS = `
   .hero-banners {
     display: flex;
     flex-wrap: wrap;
-    gap: 7px;
-    margin-top: 12px;
+    gap: 6px;
+    margin-top: 8px;
   }
   .hero-update-banner {
     padding: 6px 12px;
@@ -2087,10 +2088,10 @@ const CARD_CSS = `
   .empty-msg { font-size: 12px; color: var(--md-sys-color-on-surface-variant); padding: 16px; text-align: center; background: var(--md-sys-color-surface-container); border-radius: 24px; }
 
   @container hacard (max-width: 440px) {
-    ha-card { padding: 15px; }
-    .hero-card { padding: 15px 16px; border-radius: 24px; }
-    .hdr-title { font-size: 19.5px; }
-    .ha-badge { width: 52px; height: 52px; }
+    ha-card { padding: 13px; }
+    .hero-card { padding: 13px 14px; border-radius: 22px; }
+    .hdr-title { font-size: 18.5px; }
+    .ha-badge { width: 48px; height: 48px; }
     .tab-bar { padding: 6px 5px; border-radius: 22px; }
     .tab-btn { padding: 4px 1px; }
     .m3-nav-pill { width: 44px; height: 28px; }
@@ -2523,6 +2524,25 @@ class HomeAssistantSelfCard extends HTMLElement {
           }
         }
       }
+      if (collected.size === 0) {
+        let exclusiveDevId = "";
+        for (const id of Object.keys(states)) {
+          const a = (states[id] && states[id].attributes) || {};
+          if (!_EXCLUSIVE_HA_SELF_ROLES.has(a.entity_role)) continue;
+          collected.add(id);
+          const entry = hass.entities && hass.entities[id];
+          if (!exclusiveDevId && entry && entry.device_id) {
+            exclusiveDevId = entry.device_id;
+          }
+        }
+        if (exclusiveDevId && entityEntries.length > 0) {
+          for (const e of entityEntries) {
+            if (e && e.device_id === exclusiveDevId && states[e.entity_id]) {
+              collected.add(e.entity_id);
+            }
+          }
+        }
+      }
       candidateIds = [...collected];
     }
 
@@ -2861,7 +2881,7 @@ class HomeAssistantSelfCard extends HTMLElement {
 
     const showStatus = this._config.show_header_status !== false;
     const showIcon = this._config.show_header_icon !== false;
-    const showBanners = this._config.show_header_banners !== false;
+    const showBanners = Boolean(this._config.show_header_banners);
     const headerItems = Array.isArray(this._config.header_items)
       ? this._config.header_items
       : DEFAULT_HEADER_ITEMS;
@@ -3014,7 +3034,7 @@ class HomeAssistantSelfCard extends HTMLElement {
     const pillCls = !online ? "offline" : (safeMode ? "warn" : "online");
     const pillLbl = !online ? "Offline" : (safeMode ? "Safe Mode" : "Running");
     const chipsHtml = renderedChips.join("");
-    const hasEyebrow = showStatus || infoAttrs.mode === "remote" || (data._isPreview && !this._config._hide_preview_badge);
+    const hasEyebrow = showStatus || infoAttrs.mode === "remote";
     const updBannerAttr = (isTabbedFull && this._config.show_system_tab !== false) || !updMore
       ? 'data-action="jump-tab" data-tab="system"'
       : updMore;
@@ -3045,7 +3065,6 @@ class HomeAssistantSelfCard extends HTMLElement {
                   </span>
                 ` : ""}
                 ${infoAttrs.mode === "remote" ? `<span class="hdr-chip pill-shape">Remote API</span>` : ""}
-                ${data._isPreview && !this._config._hide_preview_badge ? `<span class="hdr-chip pill-shape preview">Mode Pratinjau</span>` : ""}
               </div>
             ` : ""}
             <div class="hdr-title">${_esc(title)}</div>
@@ -5421,7 +5440,7 @@ class HomeAssistantSelfCardEditor extends HTMLElement {
       ...OVERVIEW_SECTIONS.map(([, showKey]) => showKey),
     ];
     for (const k of allToggleKeys) {
-      const checked = k === "compact" ? Boolean(c[k]) : (c[k] !== false);
+      const checked = (k === "compact" || k === "show_header_banners") ? Boolean(c[k]) : (c[k] !== false);
       const inp = root.getElementById(`chk-inp-${k}`);
       if (inp && inp.checked !== checked) inp.checked = checked;
       const row = root.getElementById(`chk-row-${k}`);
