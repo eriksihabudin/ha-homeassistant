@@ -6,7 +6,7 @@ from homeassistant.const import Platform
 DOMAIN = "ha_self"
 MANUFACTURER = "Home Assistant"
 DEFAULT_MODEL = "Home Assistant"
-VERSION = "1.2.4"
+VERSION = "1.2.5"
 
 CONF_MODE = "mode"
 MODE_LOCAL = "local"

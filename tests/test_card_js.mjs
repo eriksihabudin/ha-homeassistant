@@ -1002,11 +1002,13 @@ assert.deepEqual(cpuEdChanges.at(-1).cpu_items, []);
 cpuEd.shadowRoot.getElementById("cpu-reset").dispatchEvent({ type: "click" });
 assert.deepEqual(cpuEdChanges.at(-1).cpu_items, ["cores", "temp", "load"]);
 
-// 10. v1.2.4 Network speed unit displays Mb/s (no Mbps) across network cards, header chip & resource chip
+// 10. v1.2.4 / v1.2.5 Network speed unit displays Mb/s & Peak header label (no Maks, no Mbps)
+assert.equal(stubCfg.speed_unit, "mbps");
 const mbpsNetHtml = cpuCard.shadowRoot.getElementById("sec-network").innerHTML;
 assert.ok(mbpsNetHtml.includes('<span class="flow-unit">Mb/s</span>'));
-assert.ok(mbpsNetHtml.includes("42.5 Mb/s"));
-assert.ok(mbpsNetHtml.includes("11.2 Mb/s"));
+assert.ok(mbpsNetHtml.includes('<span class="flow-peak">Peak 42.5</span>'));
+assert.ok(mbpsNetHtml.includes('<span class="flow-peak">Peak 11.2</span>'));
+assert.ok(!mbpsNetHtml.includes("Maks"));
 assert.ok(!mbpsNetHtml.includes("Mbps"));
 
 cpuCard.setConfig({
@@ -1019,6 +1021,65 @@ const resTrafficHtml = cpuCard.shadowRoot.getElementById("sec-resources").innerH
 assert.ok(hdrTrafficHtml.includes("11.2 Mb/s") && !hdrTrafficHtml.includes("Mbps"));
 assert.ok(resTrafficHtml.includes("↓42.5 ↑11.2 Mb/s") && !resTrafficHtml.includes("Mbps"));
 
+// 11. v1.2.5 Preview -> Live resets stale preview peaks, converts units (_toMbps) & switches speed_unit
+const peakResetCard = new HASelfCard();
+peakResetCard.setConfig({ type: "custom:homeassistant-card" });
+const prevPeakHtml = peakResetCard.shadowRoot.getElementById("sec-network").innerHTML;
+assert.ok(prevPeakHtml.includes("Peak 24.6") && prevPeakHtml.includes("Peak 8.2"));
+
+peakResetCard.hass = {
+  ...tempHass,
+  states: {
+    ...tempHass.states,
+    "sensor.ha_down": { entity_id: "sensor.ha_down", state: "3.09", attributes: { entity_role: "net_download", interfaces: ["eth0"] } },
+    "sensor.ha_up": { entity_id: "sensor.ha_up", state: "0.22", attributes: { entity_role: "net_upload", interfaces: ["eth0"] } },
+  },
+};
+const livePeakHtml = peakResetCard.shadowRoot.getElementById("sec-network").innerHTML;
+assert.ok(livePeakHtml.includes("Peak 3.1") && livePeakHtml.includes("Peak 0.2"));
+assert.ok(!livePeakHtml.includes("24.6") && !livePeakHtml.includes("8.2"));
+
+// Unit conversion via unit_of_measurement (kbit/s and MB/s) & speed_unit modes (MBps, mbit, auto)
+const unitCard = new HASelfCard();
+unitCard.setConfig({ type: "custom:homeassistant-card", speed_unit: "MBps" });
+unitCard.hass = {
+  ...tempHass,
+  states: {
+    ...tempHass.states,
+    "sensor.ha_down": { entity_id: "sensor.ha_down", state: "3.0", attributes: { entity_role: "net_download", unit_of_measurement: "MB/s", interfaces: ["eth0"] } },
+    "sensor.ha_up": { entity_id: "sensor.ha_up", state: "2500", attributes: { entity_role: "net_upload", unit_of_measurement: "kbit/s", interfaces: ["eth0"] } },
+  },
+};
+let unitNetHtml = unitCard.shadowRoot.getElementById("sec-network").innerHTML;
+assert.ok(unitNetHtml.includes("3.00<span class=\"flow-unit\">MB/s</span>") && unitNetHtml.includes("Peak 3.0"));
+assert.ok(unitNetHtml.includes("0.31<span class=\"flow-unit\">MB/s</span>") && unitNetHtml.includes("Peak 0.3"));
+
+unitCard.setConfig({ type: "custom:homeassistant-card", speed_unit: "mbit" });
+assert.ok(unitCard.shadowRoot.getElementById("sec-network").innerHTML.includes('<span class="flow-unit">Mbit/s</span>'));
+
+const autoCard = new HASelfCard();
+autoCard.setConfig({ type: "custom:homeassistant-card", speed_unit: "auto" });
+autoCard.hass = {
+  ...tempHass,
+  states: {
+    ...tempHass.states,
+    "sensor.ha_down": { entity_id: "sensor.ha_down", state: "0.45", attributes: { entity_role: "net_download", interfaces: ["eth0"] } },
+    "sensor.ha_up": { entity_id: "sensor.ha_up", state: "0.12", attributes: { entity_role: "net_upload", interfaces: ["eth0"] } },
+  },
+};
+unitNetHtml = autoCard.shadowRoot.getElementById("sec-network").innerHTML;
+assert.ok(unitNetHtml.includes('450<span class="flow-unit">Kb/s</span>') && unitNetHtml.includes("Peak 450 Kb/s"));
+autoCard.disconnectedCallback();
+
+// Visual Editor #ed-speed-unit selector updates config and syncs
+const suEl = cpuEd.shadowRoot.getElementById("ed-speed-unit");
+assert.equal(suEl.value, "mbps");
+suEl.value = "MBps";
+suEl.dispatchEvent({ type: "change", target: suEl });
+assert.equal(cpuEdChanges.at(-1).speed_unit, "MBps");
+
+unitCard.disconnectedCallback();
+peakResetCard.disconnectedCallback();
 cpuEd.disconnectedCallback();
 cpuCard.disconnectedCallback();
 noSysCard.disconnectedCallback();
