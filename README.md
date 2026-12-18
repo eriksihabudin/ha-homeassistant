@@ -5,7 +5,7 @@
 # Home Assistant Self — Integrasi & Command Center Card
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-1.2.5-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-homeassistant)
+[![Version](https://img.shields.io/badge/Version-1.2.6-2ea44f.svg?style=for-the-badge)](https://github.com/eriksihabudin/ha-homeassistant)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 Integrasi **100% lokal** (*zero external dependencies*) untuk memantau dan mengelola **Home Assistant itu sendiri langsung dari dalam Home Assistant** — mendukung mode **Local Self-Monitor (1-klik tanpa password/token)** pada instance yang sedang berjalan maupun mode **Remote REST API** untuk memantau server Home Assistant lain di jaringan Anda.
@@ -39,7 +39,7 @@ Integrasi **100% lokal** (*zero external dependencies*) untuk memantau dan menge
 
 ---
 
-## 🧩 Struktur & Kategori Entitas Home Assistant (`v1.2.5`)
+## 🧩 Struktur & Kategori Entitas Home Assistant (`v1.2.6`)
 
 Domain integrasi menggunakan **`ha_self`** (tidak menimpa domain bawaan `homeassistant`). Entitas opsional (seperti `CPU: Temperature` dan `Add-ons: Running` / kontrol Add-on) hanya dibuat otomatis apabila tersedia di host agar dashboard bersih tanpa entitas `Unknown`.
 
@@ -85,9 +85,9 @@ Integrasi ini otomatis mendaftarkan Lovelace Custom Card interaktif & **Visual E
 ### Cara Memasang Card
 1. Setelah install/update dan restart Home Assistant, lakukan **Hard Refresh (`Ctrl+Shift+R`)** pada browser atau bersihkan cache Companion App.
 2. Buka Dashboard → **Edit Dashboard** → **+ Add Card** → cari **`Home Assistant Command Center Card`**.
-3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ha_self/homeassistant-card.js?v=1.2.5` dengan tipe `module`.
+3. *(Khusus mode Dashboard YAML manual strict)*: tambahkan resource `/ha_self/homeassistant-card.js?v=1.2.6` dengan tipe `module`.
 
-### Fitur Utama Card (`v1.2.5` — Modular, Kustomisasi Penuh, Header Kompak & Chip Gauge CPU)
+### Fitur Utama Card (`v1.2.6` — Modular, Kustomisasi Penuh, Header Kompak & Chip Gauge CPU)
 - **Kustomisasi Penuh Per-Individu (Klik & Drag-and-Drop):** Atur tampil/sembunyi dan urutan per item untuk seluruh kelompok chip & tile langsung dari Visual Editor (lengkap dengan tombol cepat **Default** & **Kosongkan**):
   - **21 Chip Info Header (`header_items`):** tipe instalasi, versi Core, uptime Core/Host, HAOS, Python, Hostname (klik salin), CPU %, suhu, RAM %, storage %, ruang bebas, DB, traffic, event, entitas, integrasi, update, add-on, backup, dan log.
   - **Chip Gauge CPU (`cpu_items`):** menyatukan pill **Jumlah Core**, **Suhu CPU (`°C`, warna otomatis saat ≥70°C / ≥80°C)**, **Load 1m**, dan **Load 1/5/15m** tepat di dalam kotak Gauge CPU — masing-masing chip dapat diklik untuk membuka grafik detailnya (`hass-more-info`).

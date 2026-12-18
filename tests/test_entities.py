@@ -7,6 +7,7 @@ from tests.ha_stubs import install_ha_stubs
 
 install_ha_stubs()
 
+from homeassistant.components.sensor import SensorStateClass  # noqa: E402
 from homeassistant.config_entries import ConfigEntry  # noqa: E402
 from homeassistant.core import HomeAssistant  # noqa: E402
 
@@ -179,6 +180,15 @@ class TestEntitiesConfigFlowAndDiagnostics(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Volume: Config", names_no_opt)
         self.assertNotIn("CPU: Temperature", names_no_opt)
         self.assertNotIn("Add-ons: Running", names_no_opt)
+
+        sensor_map = {e._attr_name: e for e in sensors if hasattr(e, "_attr_name")}
+        for net_name, expected_val in (("Network: Download", 12.4), ("Network: Upload", 3.2)):
+            ent = sensor_map[net_name]
+            self.assertEqual(ent._attr_native_unit_of_measurement, "Mb/s")
+            self.assertIsNone(getattr(ent, "_attr_device_class", None))
+            self.assertEqual(ent._attr_state_class, SensorStateClass.MEASUREMENT)
+            self.assertEqual(ent._attr_suggested_display_precision, 2)
+            self.assertEqual(ent.native_value, expected_val)
 
         # Now provide temp & Supervisor add-on and trigger listener
         coord.data = _sample_data(with_temp=True, with_sup=True)

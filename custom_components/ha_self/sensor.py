@@ -12,7 +12,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     PERCENTAGE,
     EntityCategory,
-    UnitOfDataRate,
     UnitOfInformation,
     UnitOfTemperature,
     UnitOfTime,
@@ -271,13 +270,13 @@ class HASelfRecorderDbSizeSensor(HASelfDeviceEntity, SensorEntity):
 
 
 class HASelfNetDownloadSensor(HASelfDeviceEntity, SensorEntity):
-    """Live network receive throughput in Mbit/s."""
+    """Live network receive throughput in Mb/s."""
 
     _attr_name = "Network: Download"
     _attr_icon = "mdi:download-network"
-    _attr_device_class = SensorDeviceClass.DATA_RATE
-    _attr_native_unit_of_measurement = UnitOfDataRate.MEGABITS_PER_SECOND
+    _attr_native_unit_of_measurement = "Mb/s"
     _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 2
 
     def __init__(self, coordinator: HASelfCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, "net_download")
@@ -297,13 +296,13 @@ class HASelfNetDownloadSensor(HASelfDeviceEntity, SensorEntity):
 
 
 class HASelfNetUploadSensor(HASelfDeviceEntity, SensorEntity):
-    """Live network transmit throughput in Mbit/s."""
+    """Live network transmit throughput in Mb/s."""
 
     _attr_name = "Network: Upload"
     _attr_icon = "mdi:upload-network"
-    _attr_device_class = SensorDeviceClass.DATA_RATE
-    _attr_native_unit_of_measurement = UnitOfDataRate.MEGABITS_PER_SECOND
+    _attr_native_unit_of_measurement = "Mb/s"
     _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 2
 
     def __init__(self, coordinator: HASelfCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, "net_upload")
